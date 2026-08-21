@@ -10,3 +10,6 @@ export { VariableEquation } from "./variable-equation";
 export { LayerDiagram, Layer, LayerRow } from "./layer-diagram";
 export { InlineLatex } from "./latex";
 export { VarTooltip } from "./var-tooltip";
+export { MemoryComparison } from "./memory-comparison";
+export { BlockSparsityGrid } from "./block-sparsity-grid";
+export { KernelWalkthrough, TiledMatmul } from "./kernel-walkthrough";

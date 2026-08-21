@@ -1,5 +1,5 @@
 ---
-title: "Going from 0 to 60 on GPU Programming (Part 1): Hardware & Mental Model"
+title: "GPU Programming Basics: Hardware and Mental Models"
 date: "2025-05-30"
 excerpt: "A semi-organized dump of resources and notes for breaking the GPU programming abstraction layer."
 categories: ["deep learning", "triton"]
@@ -44,7 +44,9 @@ For now, let's start with a bottom up view of how things work on a GPU: When a p
 This hierarchy and organization is part abstraction and part grounded in the structure of the GPU hardware. They are necessary to begin understanding how programs are written for them.
 As a simplification, we write code that is executed by threads, and we use blocks/grids to run many copies of that code in parallel.
 
-## Grounding the abstraction in hardware
+<span id="gpu-memory" />
+
+## GPU Memory: SRAM and Global Memory
 
 If you've ever bought a GPU or watched an NVIDIA announcement, you've probably seen something like this:
 
@@ -55,6 +57,9 @@ If you've ever bought a GPU or watched an NVIDIA announcement, you've probably s
 />
 
 As mentioned earlier, each SM executes multiple warps simultaneously, scheduling instructions, and providing access to fast on-chip memory (shared memory and registers).
+
+Shared memory is a small, programmer-managed scratchpad backed by **SRAM** (static random-access memory) on the GPU chip. SRAM is fast because it sits next to the compute units, but there's also only so much that can physically exist.
+**Global memory** is the much larger pool that holds model weights and tensors, typically off-chip HBM built from DRAM. Moving a reusable tile from global memory into SRAM costs capacity but makes repeated access much faster; this is the trade-off behind many tiled GPU kernels.
 
 In terms of hardware, an SM includes:
 

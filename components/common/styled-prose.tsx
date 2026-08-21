@@ -19,6 +19,10 @@ import {
   LayerRow,
   InlineLatex,
   VarTooltip,
+  MemoryComparison,
+  BlockSparsityGrid,
+  KernelWalkthrough,
+  TiledMatmul,
 } from "@/components/log/post-blocks";
 
 interface StyledProseProps extends ContainerProps {
@@ -44,6 +48,11 @@ export const mdxComponents: MDXComponents = {
   LayerRow: LayerRow as React.ComponentType<BoxProps>,
   InlineLatex: InlineLatex as React.ComponentType<BoxProps>,
   VarTooltip: VarTooltip as React.ComponentType<BoxProps>,
+  MemoryComparison: MemoryComparison as React.ComponentType<BoxProps>,
+  BlockSparsityGrid: BlockSparsityGrid as React.ComponentType<BoxProps>,
+  KernelWalkthrough: KernelWalkthrough as React.ComponentType<BoxProps>,
+  TiledMatmul: TiledMatmul as React.ComponentType<BoxProps>,
+  EntryLink: EntryLink as React.ComponentType<BoxProps>,
   a: (p: Record<string, unknown>) => <EntryLink {...p} />,
 };
 

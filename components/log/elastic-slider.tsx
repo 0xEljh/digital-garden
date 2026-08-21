@@ -40,8 +40,8 @@ export function ElasticSlider({
   step = 1,
   onValueChange,
   formatValue,
-  leftIcon = <Text color="gray.400" fontSize="sm" fontWeight="bold" userSelect="none">−</Text>,
-  rightIcon = <Text color="gray.400" fontSize="sm" fontWeight="bold" userSelect="none">+</Text>,
+  leftIcon = <Text color="text.muted" fontSize="sm" fontWeight="bold" userSelect="none">−</Text>,
+  rightIcon = <Text color="text.muted" fontSize="sm" fontWeight="bold" userSelect="none">+</Text>,
   label,
   width = "12rem",
 }: ElasticSliderProps) {
@@ -134,7 +134,7 @@ export function ElasticSlider({
   return (
     <Flex direction="column" align="center" gap={2} w={width}>
       {label && (
-        <Text fontSize="xs" color="gray.500" fontFamily="mono">
+        <Text fontSize="xs" color="text.meta" fontFamily="mono">
           {label}
         </Text>
       )}
@@ -196,6 +196,8 @@ export function ElasticSlider({
           onPointerMove={handlePointerMove}
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onLostPointerCapture={handlePointerUp}
         >
           <m.div
             style={{
@@ -232,12 +234,12 @@ export function ElasticSlider({
               flex={1}
               overflow="hidden"
               rounded="full"
-              bg="gray.700"
+              bg="edge.default"
             >
               <Box
                 position="absolute"
                 h="full"
-                bg="gray.500"
+                bg="accent.muted"
                 rounded="full"
                 style={{ width: `${getRangePercentage()}%` }}
               />
@@ -261,7 +263,7 @@ export function ElasticSlider({
         </m.div>
       </m.div>
 
-      <Text fontSize="xs" color="gray.400" fontFamily="mono">
+      <Text fontSize="xs" color="text.muted" fontFamily="mono">
         {displayValue}
       </Text>
 

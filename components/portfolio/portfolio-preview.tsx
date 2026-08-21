@@ -81,17 +81,17 @@ export const PortfolioPreview = ({
               animate={
                 isMobile
                   ? {
-                      width: "100%",
-                      height: expanded
-                        ? MOBILE_EXPANDED_HEIGHT
-                        : MOBILE_COLLAPSED_HEIGHT,
-                    }
+                    width: "100%",
+                    height: expanded
+                      ? MOBILE_EXPANDED_HEIGHT
+                      : MOBILE_COLLAPSED_HEIGHT,
+                  }
                   : {
-                      width: expanded
-                        ? `${EXPANDED_WIDTH}px`
-                        : `${COLLAPSED_WIDTH}px`,
-                      height: 480,
-                    }
+                    width: expanded
+                      ? `${EXPANDED_WIDTH}px`
+                      : `${COLLAPSED_WIDTH}px`,
+                    height: 480,
+                  }
               }
               transition={prefersReducedMotion
                 ? { duration: 0 }
@@ -245,27 +245,27 @@ export const PortfolioPreview = ({
         w="full"
         maxW={{ base: "full", md: `${containerWidth}px` }}
       >
-        <Link href="/resume"
-          onClick={() => {
-            posthog?.capture('download_resume_click', {
-              location: router.asPath
-            });
-          }}
-        >
-          <Text
-            as="span"
-            display="inline-flex"
-            alignItems="center"
-            gap={1}
-            fontSize="xs"
-            fontFamily="mono"
-            color="accent.muted"
-            _hover={{ color: "accent" }}
-            transition="color 0.2s"
-          >
-            <LuDownload /> resume
-          </Text>
-        </Link>
+        {/* <Link href="/resume" */}
+        {/*   onClick={() => { */}
+        {/*     posthog?.capture('download_resume_click', { */}
+        {/*       location: router.asPath */}
+        {/*     }); */}
+        {/*   }} */}
+        {/* > */}
+        {/*   <Text */}
+        {/*     as="span" */}
+        {/*     display="inline-flex" */}
+        {/*     alignItems="center" */}
+        {/*     gap={1} */}
+        {/*     fontSize="xs" */}
+        {/*     fontFamily="mono" */}
+        {/*     color="accent.muted" */}
+        {/*     _hover={{ color: "accent" }} */}
+        {/*     transition="color 0.2s" */}
+        {/*   > */}
+        {/*     <LuDownload /> resume */}
+        {/*   </Text> */}
+        {/* </Link> */}
 
         <Link href="/portfolio"
           onClick={() => {

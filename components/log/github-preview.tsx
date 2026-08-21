@@ -96,8 +96,7 @@ export function GithubPreview({ repo, children }: GithubPreviewProps) {
         color="accent"
         textDecoration="none"
         _hover={{ color: "accent.emphasized", textDecoration: "none" }}
-        fontFamily="monospace"
-        fontSize="sm"
+        fontWeight="medium"
       >
         {label}
       </Link>

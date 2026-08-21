@@ -49,12 +49,14 @@ export function VariableEquation({
 
   return (
     <Box
+      data-viz="variable-equation"
       my={6}
       p={5}
       rounded="lg"
       border="1px solid"
-      borderColor="gray.700"
-      bg="gray.900"
+      borderColor="edge.default"
+      bg="surface.panel"
+      color="text.body"
     >
       <Stack gap={5}>
         {/* Equation display */}
@@ -68,7 +70,7 @@ export function VariableEquation({
         {computedValue !== null && (
           <Flex justify="center" align="center" gap={2}>
             {valueLabel && (
-              <Text fontSize="sm" color="gray.400" fontFamily="mono">
+              <Text fontSize="sm" color="text.muted" fontFamily="mono">
                 {valueLabel} =
               </Text>
             )}
@@ -94,7 +96,9 @@ export function VariableEquation({
               step={v.step ?? 0.1}
               label={v.label}
               onValueChange={(val) => updateValue(v.key, val)}
-              formatValue={(val) => `${v.label} = ${val.toFixed(2)}`}
+              formatValue={(val) =>
+                `${v.label} = ${Number.isInteger(v.step ?? 0.1) ? val.toLocaleString() : val.toFixed(2)}`
+              }
               width="10rem"
             />
           ))}

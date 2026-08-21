@@ -45,6 +45,7 @@ const PREVIEW_BY_SLUG: Map<string, LinkPreview> = (() => {
  *  display faces); hover brightens the color instead of decorating the text. */
 const linkStyle = {
   color: "accent",
+  fontWeight: "medium",
   textDecoration: "none",
   transition: "color 0.15s ease",
   _hover: { color: "accent.emphasized", textDecoration: "none" },
@@ -91,7 +92,7 @@ export function EntryLink(props: Record<string, unknown>) {
       <ProseAnchor
         href={href}
         target="_blank"
-        rel="noopener noreferrer"
+        rel="noopener"
         {...rest}
       >
         {children}

@@ -1,7 +1,7 @@
 ---
-title: "Saving VRAM with Apple's Cut Cross Entropy"
+title: "Cut Cross Entropy, Visualized"
 date: "2025-05-21"
-excerpt: "A comprehensive breakdown of apple's memory-efficient cut cross entropy implementation"
+excerpt: "A visual breakdown of Apple's memory-efficient cut cross entropy implementation"
 categories: ["deep learning", "math", "triton"]
 stage: charted
 relatedPosts: ["cross-entropy"]
@@ -10,18 +10,75 @@ mathTooltips:
     tooltip: "Logit for the correct class $y_i$."
   - tex: "z_k"
     tooltip: "Logit for class $k$."
+  - tex: '\text{LSE}'
+    tooltip: 'Log-sum-exp over the logits: $\log \sum_k e^{z_k}$.'
+  - tex: '\hat{S}'
+    tooltip: 'The loss gradient w.r.t. the logits, scaled by the upstream gradient: $(S - Y) \odot g$.'
 ---
 
-This is the source code that's referenced throughout this article. It might be helpful to have this open in another tab: <GithubPreview repo="apple/ml-cross-entropy">GitHub - Apple ML Cut Cross Entropy</GithubPreview>
+## Naively computing Cross Entropy is Expensive
 
-## Memory-Efficient Cross-Entropy is a Game Changer
+Cross Entropy is a ubiquitous loss function in deep learning, including the training of LLMs (next token prediction is a classification task).
+It's a classification over the _entire vocabulary_, and vocabularies are enormous.
 
-Cross Entropy is a ubiquitous loss function in deep learning, including the training of LLMs (next token prediction is a classification task). However, computing the cross entropy loss can be memory-intensive, as vocab sizes in LLMs can be enormous. As noted in <PaperPreview arxivId="2411.09009">Apple's CCE paper</PaperPreview>, cross-entropy loss can account for **40–90% of total GPU memory usage**.
+Concretely: Gemma 2 has a vocabulary of 256,128 tokens.
+For a batch of 8,192 tokens, a single fp32 logit tensor is $8192 \times 256128 \times 32 \text{ bits} \approx 8.4$ GB.
+Each entry is one scalar logit $z_{k,i}$: the model's raw score for vocabulary class $k$ at token $i$.
+The tensor is enormous because it collects that score for every token-class pair.
+
+A baseline PyTorch loss also materializes additional log-probability and intermediate buffers.
+In the measurements reported by <PaperPreview arxivId="2411.09009">Apple's CCE paper</PaperPreview>, the baseline loss peaks at **24 GB** and the combined loss-plus-gradient computation peaks at **28 GB** for Gemma 2 (2B).
+Cut Cross Entropy computes the loss using **1 MB**.
+
+<VariableEquation
+  variables={[
+    {
+      key: "tokens",
+      label: "Tokens",
+      defaultValue: 8192,
+      min: 1024,
+      max: 16384,
+      step: 1024,
+    },
+    {
+      key: "vocab",
+      label: "Vocabulary",
+      defaultValue: 256128,
+      min: 128000,
+      max: 512000,
+      step: 128,
+    },
+    {
+      key: "bits",
+      label: "Bits",
+      defaultValue: 32,
+      min: 16,
+      max: 32,
+      step: 16,
+    },
+  ]}
+  latex={(values) =>
+    String(values.tokens) +
+    " \\times " +
+    String(values.vocab) +
+    " \\times " +
+    String(values.bits / 8) +
+    " \\text{ bytes}"
+  }
+  compute={(values) => (values.tokens *values.vocab* values.bits) / 8}
+  valueLabel="Logit tensor"
+  formatResult={(value) => (value / 1e9).toFixed(2) + " GB"}
+/>
+
+<MemoryComparison />
+
 By reducing the memory footprint of cross-entropy, we can significantly decrease the hardware requirements for training LLMs!
 
-## Quick Recap: Cross Entropy
+This is the source code that's referenced throughout this article. It might be helpful to have this open in another tab: <GithubPreview repo="apple/ml-cross-entropy">Apple ML Cut Cross Entropy</GithubPreview>
 
-If you are unfamiliar with the math, check out [derivation of cross-entropy loss](/posts/cross-entropy).
+### Quick Recap: Cross Entropy
+
+If you are unfamiliar with the math, check out <EntryLink href="/posts/cross-entropy">derivation of cross-entropy loss</EntryLink>.
 But here is the structure in brief:
 
 $$
@@ -31,16 +88,51 @@ $$
 Cross-entropy can be broken into **two terms**:
 
 1. The **negative dot product**: $$- z_{y_i}$$
-2. The **log sum exponent (LSE)**: $$\log \sum_{k} e^{z_k}$$
+2. The **log-sum-exp**: $$\log \sum_{k} e^{z_k}$$
 
-The general goal of the whole "cut cross entropy" approach is to avoid direct computation of the logits ($z_k = C^T E$) naively, as $C^T$, the linear classifier, projects the embeddings $E$ onto an extremely large vocabulary space, which means working with very large logits (which we still have to compute further terms of, like `softmax`).
+Here $z_k$ is shorthand for the score $z_{k,i}$ at one token $i$. If $e_i \in \mathbb{R}^{D}$ is that token's hidden-state vector and $c_k \in \mathbb{R}^{D}$ is the classifier vector for class $k$, then:
+
+$$
+z_{k,i} = c_k^{\mathsf{T}} e_i
+$$
+
+Stack the token vectors as the columns of $E \in \mathbb{R}^{D \times B}$ and the class vectors as the columns of $C \in \mathbb{R}^{D \times V}$. Collecting every $z_{k,i}$ gives the logit matrix:
+
+$$
+Z = [z_{k,i}] = C^{\mathsf{T}} E \in \mathbb{R}^{V \times B}
+$$
+
+This is the same logit tensor from the opening memory calculation. The implementation stores token vectors as rows, so its equivalent computation is $E^{\mathsf{T}} C = Z^{\mathsf{T}}$ with shape `(B, V)`.
+
+Keep the two-term decomposition in mind (the negative dot product and the log-sum-exp). The forward pass implements each term with its own dedicated kernel, and the backward pass is where the two terms' gradients merge back together.
+
+This is our main villain: materializing $Z$ means keeping in memory every one of those token-class scores at once. The whole "cut cross entropy" approach is about evaluating the two loss terms without ever writing the full projection to global memory.
+
+### Notation
+
+Let's establish our vocabulary of terms (mirroring the paper, though I've taken some liberties with the shapes so it checks against $Z = C^{\mathsf{T}} E$):
+
+| Symbol                                             | Meaning                                                           |
+| -------------------------------------------------- | ----------------------------------------------------------------- |
+| $B$                                                | Number of tokens in the batch (batch × sequence, flattened).      |
+| $D$                                                | Embedding/hidden dimension.                                       |
+| $V$                                                | Vocabulary size.                                                  |
+| $E \in \mathbb{R}^{D \times B}$                    | Token ("query") embeddings. Stored as `(B, D)` in the code.       |
+| $C \in \mathbb{R}^{D \times V}$                    | Classifier head weights. Stored as `(V, D)` in the code.          |
+| $Z = C^{\mathsf{T}} E \in \mathbb{R}^{V \times B}$ | The logits — never materialized in global memory.                 |
+| $z_{k,i} = c_k^{\mathsf{T}} e_i$                   | Logit for class $k$ at token $i$; $z_{y_i,i}$ is the correct one. |
+| $\text{LSE} \in \mathbb{R}^{B}$                    | Log-sum-exp over the vocabulary, per token.                       |
+| $Y \in \mathbb{R}^{V \times B}$                    | One-hot matrix of the target classes.                             |
+| $S = \text{softmax}(C^{\mathsf{T}} E)$             | Softmax probabilities.                                            |
+| $g \in \mathbb{R}^{B}$                             | Upstream loss gradient, stored as `d_out` in the code.            |
+| $\hat{S} = (S - Y) \odot g$                        | Loss gradient w.r.t. the logits; $g$ broadcasts across classes.   |
 
 ## Overview of Cut Cross Entropy
 
 Cut Cross Entropy saves memory by doing two things:
 
-1. Chunking the logits into smaller, sorted chunks (which already reduces peak memory usage)
-2. "Filtering" (although I think this is better described as "skipping" or "early stopping") chunks of near-zero logits in the gradient computation step (this is the "cutting" which which saves even more memory and computation)
+1. **Blockwise computation**: the logits are computed in small blocks that live entirely in [on-chip SRAM](/posts/intro-gpu-programming#gpu-memory), with each block immediately reduced into a running log-sum-exp and then discarded. The full $V \times B$ logit matrix simply never exists in global memory. This is where the memory savings of over **1000 times compared to traditional cross entropy implementations** come from.
+2. **"Filtering"** (although I think this is better described as "skipping" or "early stopping"): in the backward pass, chunks of near-zero gradient are skipped entirely. This is the "cutting", and it's what makes the backward pass's recomputation _fast_ — it buys back compute and memory bandwidth, rather than memory capacity.
 
 <Callout title="" type="auxillary">
   The core innovation is not a new loss function, but a restructured
@@ -48,55 +140,47 @@ Cut Cross Entropy saves memory by doing two things:
   unnecessary chunks.
 </Callout>
 
-The “cutting” process can achieve memory savings of over **1000 times compared to traditional cross entropy implementations**.
-
 ---
 
 ## Breakdown: Forward Pass
 
 Inputs:
 
-- Query Embeddings $(\text{batch size} \times \text{dim})$
-- Classifier embeddings $(\text{dim} \times \text{vocab})$
+- Token embeddings $E$
+- Classifier embeddings $C$
 - Bias vector $(\text{vocab} \times 1)$
-- Filtering parameters
+- Targets $y_i$
 
 Notably, the logits have not been computed yet.
 
 <br />
 
-Key operations:
+The forward pass maps directly onto our two loss terms — one kernel each:
 
-1. Compute logit statistics
-   - Compute the mean values across logits (`logit_avg`). This is later used for filtering.
-2. Main kernels:
-   - `cce_lse_forward_kernel`: A triton kernel that computes the log-sum-exp over selected logits, returning both the LSE (and `logit_avg`).
-   - `indexed_dot_forward_kernel`: A triton kernel that computes the negative dot product with the correct class embedding.
+1. `indexed_dot_forward_kernel` → **term 1**, the negative dot product $$- z_{y_i}$$.
+   - A triton kernel that gathers only the correct-class column $c_{y_i}$ and dots it with the corresponding embedding $e_i$. From the paper:
+     > Our kernel retrieves the value $$x_i$$, the $$x_i$$-th column from C, and the $$i$$-th column from E, and stores them
+     > in on-chip shared memory (SRAM). It then performs a dot product between $$C_{x_i}$$ and $$E_{i}$$ and writes
+     > the result into global memory. The kernel uses only on-chip SRAM throughout and does not allocate
+     > any GPU memory.
+2. `cce_lse_forward_kernel` → **term 2**, the log-sum-exp.
+   - A triton kernel that computes the log-sum-exp over blockwise logits. It also computes `logit_avg`, the mean logit per vocabulary entry, as a by-product — this looks useless right now, but it becomes the sorting key for the backward pass's filtering. Hold that thought.
 3. Aggregate loss
    - The two terms are summed to compute the final loss.
    - Supports standard reductions (mean, sum).
 4. Save tensors for backward pass
-   - Includes embeddings, targets, logits, and stats necessary for gradient computation.
+   - Embeddings, targets, the per-token log-sum-exp, and `logit_avg`. Note what's _not_ on this list: the logits.
 
 ### Forward Kernel
 
-Between the kernels, the `cce_lse_forward_kernel` is more interesting, so [lets explore its triton implementation](https://github.com/apple/ml-cross-entropy/blob/main/cut_cross_entropy/cce_lse_forward.py#L138).
+Between the kernels, the `cce_lse_forward_kernel` is more interesting, so [let's explore its Triton implementation](https://github.com/apple/ml-cross-entropy/blob/main/cut_cross_entropy/cce_lse_forward.py#L138).
 
-Skipping over the initialisation (of the pointer and offset) we hit the first math operation:
+Skipping over pointer and offset initialization, we hit the first math operation:
 
 ```triton
 accum = tl.zeros((BLOCK_B, BLOCK_V), dtype=tl.float32)
 for d in range(0, tl.cdiv(D, BLOCK_D)):
-   e_mask = offs_b[:, None] < BMax
-   if not EVEN_D:
-      e_mask = e_mask & (offs_d[None, :] < (D - d * BLOCK_D))
-
    e = tl.load(e_ptrs, mask=e_mask, other=0.0)
-
-   c_mask = offs_v[None, :] < V
-   if not EVEN_D:
-      c_mask = c_mask & (offs_d[:, None] < (D - d * BLOCK_D))
-
    c = tl.load(c_ptrs, mask=c_mask, other=0.0)
 
    accum = tl.dot(e, c, accum, input_precision=DOT_PRECISION)
@@ -105,16 +189,17 @@ for d in range(0, tl.cdiv(D, BLOCK_D)):
    c_ptrs += BLOCK_D * stride_cd
 ```
 
-Here we are computing `accum`: the dot product of the query and class embeddings (represented generally by `e` and `c`). This is done in chunks of `BLOCK_D`.
-By chunking this computation of $$C^T E$$ and doing it accumulatively, we avoid loading the entire intermediate sum into memory. That's a footprint saving of $$O(D)$$.
+(I've stripped out the mask bookkeeping: `e_mask`/`c_mask` just handle the ragged edges when $D$ or $V$ don't divide evenly into blocks.)
 
-> Our kernel retrieves the value $$x_i$$, the $$x_i$$-th column from C, and the $$i$$-th column from E, and stores them
-> in on-chip shared memory (SRAM). It then performs a dot product between $$C_{x_i}$$ and $$E_{i}$$ and writes
-> the result into global memory. The kernel uses only on-chip SRAM throughout and does not allocate
-> any GPU memory. For efficiency, we perform all operations blockwise to make the best use of GPU
-> cache structure
+Here we are computing `accum`. Each pass loads the next `BLOCK_D` features from the token and class vectors, multiplies them, and adds the result to the same accumulator. After the loop has covered all $D$ features, `accum[i, k]` holds $z_{k,i}$ for one block of tokens and vocabulary classes.
 
-After that, comes computation of the linear-log-sum-exponent (LSE).
+The important part is where `accum` lives. Each program instance owns one $(\text{BLOCK\_B}, \text{BLOCK\_V})$ tile of $Z^{\mathsf{T}}$, matching the code's `(B, V)` layout, and that tile exists only in on-chip SRAM.
+
+The source then casts the accumulator, adds the optional bias, masks vocabulary positions beyond $V$ to $-\infty$, and applies optional soft-capping. The resulting `logits` variable is still the same SRAM-resident tile; it has not been written to global memory.
+
+Now each token row in that tile can be reduced to a partial log-sum-exp and the tile can be discarded. Only the final `(B,)` log-sum-exp vector survives in global memory. That's the memory trick in one line: $O(B \cdot V)$ becomes $O(B)$.
+
+<KernelWalkthrough intervalMs={4000}>
 
 ```triton
 this_mx = tl.max(logits, axis=1)
@@ -135,66 +220,58 @@ tl.debug_barrier()
 tl.atomic_xchg(this_locks, 0)
 ```
 
-There are 3 main steps here:
+</KernelWalkthrough>
 
-1. Compute the "partial LSE": the local LSE for each batch, using the `(BLOCK_B, BLOCK_V)` chunk of logits
-2. Use a spin lock to atomically update the global LSE
-   - `tl.atomic_cas` is used to implement a spin lock.
-   - The lock index, as defined by `(pid_b // tl.cdiv(B, BLOCK_B * num_locks))`, causes multiple `pid_b` blocks to share the same lock. Not shown in all this code is that `pid_v` blocks that correspond to the same `pid_b` (same block, but different vocabulary slices) will share the same `pid_b` lock.
-   - Yeah, this might require a writing out or starring at the code to catch.
-   - tl;dr: we are only allowing one block/"vocabulary chunk" to update the global LSE at a time.
-3. Store the global LSE back to global memory
-   - `lse = tl.load(lse_ptrs...)` loads the current global value of `LSE`. This is intialized as `-inf` (because $$e^{-\infty} = 0$$).
-   - `lse = tl_logaddexp(lse, this_lse)` is the core aggregation step. By repeatedly computing $$\log(\exp(\text{lse}) + \exp(\text{this\_lse}))$$, different blocks/vocabulary chunks will combine their partial LSEs into a global LSE.
-   - `tl.store(lse_ptrs, lse, mask=o_mask, eviction_policy="evict_last")` stores the updated global LSE back to global memory.
-   - `tl.atomic_xchg(this_locks, 0)` releases the lock, allowing other threads to update the global LSE.
+There are four distinct steps here:
 
-In short: to ensure synchronicity, we use a spin lock so that only one vocabulary chunk can update the global LSE at a time. Each block computes a partial LSE, which is then merged into the global one. This is an aggregation step to get our final result, the $$\text{LSE}$$ term.
+1. **Reduce the local tile.** `this_mx` finds the largest logit in each token row. Subtracting that maximum before exponentiating avoids overflow, and adding it back after the sum gives one stable partial log-sum-exp per token.
+2. **Acquire the lock.** Several vocabulary tiles contribute to the same token rows. `tl.atomic_cas` spins until this program has exclusive access to those rows of the running global result. Without the lock, two programs could load the same old value and overwrite one another's updates.
+3. **Merge and store.** The global vector starts at `-inf`, the identity for log-add-exp: $\operatorname{logaddexp}(-\infty, x) = x$. The kernel loads the running value, merges the tile's partial result with `tl_logaddexp`, and stores the update. Repeating this across vocabulary tiles is equivalent to taking one log-sum-exp over the entire vocabulary.
+4. **Release and discard.** After the store is complete, `tl.atomic_xchg(this_locks, 0)` releases the lock. The program is finished with its logit tile, so that tile disappears from SRAM and the next vocabulary tile can repeat the process.
+
+In short: every vocabulary tile briefly computes logits, reduces them to one partial statistic per token, merges that statistic into the running log-sum-exp, and disappears. At no point does the full logit tensor need a home in global memory.
 
 ## Breakdown: Backward Pass
 
-The backward pass mirrors the forward structure, but with added complexity for gradient scaling and filtering.
-This backward pass needs to compute at least two gradient terms:
+The backward pass needs to produce two main gradients, plus an optional bias gradient:
 
-- the gradient with respect to query embeddings, $$\nabla E^T$$
-- the gradient with respect to class embeddings, $$\nabla C^T$$
+- the gradient with respect to the query embeddings, $$\nabla E$$
+- the gradient with respect to the class embeddings, $$\nabla C$$
 - if present, the gradient with respect to bias, $$\partial b$$. We're gonna ignore this.
 
 <br />
 
-Here is how the paper describes the backward pass (don't worry, you can skip this: it's just to help add some color and we'll be breaking things down anyway):
+Here's where the two-term map pays off. Differentiate each term with respect to the logits:
 
-> Formally, the gradient is defined as $$ \nabla E^T = (S \cdot \nabla \text{LSE}) C \quad \text{and} \quad \nabla C^T = (S \cdot \nabla \text{LSE})^T E $$ where $$ S = \text{softmax}(C^T E) $$ and $$ \cdot $$ refers to the row-by-row elementwise multiplication of the softmax $$ S $$ and the gradient $$ \nabla \text{LSE} $$: $$ \hat{S} = S \cdot \nabla \text{LSE} $$.
->
-> <br />
-> Computationally, the backward pass is a double matrix multiplication $$ C^T E
-> $$ and $$ \hat{S} C $$ or $$ \hat{S}^T E $$ with intermediate matrices $S$ and
-> $$ \hat{S} $$ that do not fit into GPU memory and undergo a non-linear
-> operation. We take a similar approach to the forward pass, recomputing the
-> matrix $$ C^T E$$ implicitly in the GPU's shared memory. For the backward
-> pass, we do not need to compute the normalization constant of the softmax,
-> since $$ S = \text{softmax}(C^T E) = \exp(C^T E - \text{LSE}) $$. This allows
-> us to reuse the global synchronization of the forward pass, and compute $S$
-> efficiently in parallel.
-> <br />
-> We implement the second matrix multiplication in the main memory of the GPU,
-> as a canonical blockwise implementation would require storing or synchronizing
-> $S$. Algorithm 3 and Fig. 2c summarize the computation and access patterns. A
-> naive implementation of this algorithm requires zero additional memory but is
-> slow due to repeated global memory load and store operations. We use two
-> techniques to improve the memory access pattern: gradient filtering and
-> vocabulary sorting.
+- The log-sum-exp term gives the softmax: $$\frac{\partial \operatorname{LSE}}{\partial z_k} = \frac{e^{z_k}}{\sum_j e^{z_j}} = S$$.
+- The $$- z_{y_i}$$ term gives $$-1$$ at exactly the correct class and $$0$$ everywhere else — that's $$-Y$$.
+
+Sum them and you get the classic softmax-minus-onehot, scaled by the upstream gradient:
+
+$$
+\hat{S} = (S - Y) \odot g
+$$
+
+This $$\hat{S}$$ is _the_ key intermediate product of the backward pass. One more application of chain rule through $$Z = C^{\mathsf{T}} E$$ turns it into both of our gradients:
+
+$$
+\nabla E = C \hat{S}, \qquad \nabla C = E \hat{S}^{\mathsf{T}}
+$$
+
+Two things from the paper make this computable at all. First, $$S$$ needs no fresh normalization pass: $$S = \text{softmax}(C^{\mathsf{T}} E) = \exp(C^{\mathsf{T}} E - \operatorname{LSE})$$, reusing the per-token log-sum-exp we already paid for in the forward pass. Second, $$\hat{S}$$ is just as enormous as the logits — so the backward pass recomputes $$C^{\mathsf{T}} E$$ blockwise in SRAM, exactly like the forward pass did, rather than ever storing it.
 
 <br />
 
-Overall, this is what the backward pass needs to do:
+Overall, this is what the backward pass does:
 
-1. Retrieve saved tensors: embeddings, targets, valid entries, logit averages.
-2. Recompute the logits ($$C^T E$$) in chunks (like in the forward pass).
-3. Compute $$S = \text{softmax}(C^T E) = \exp(C^T E - \text{LSE})$$, the Softmax probabilities.
-4. Compute the gradient signal for the log-sum-exponent, $$\hat{S} = (S - Y) \cdot \nabla \text{LSE}$$, using its upstream gradient $$\nabla \text{LSE}$$ (or `d_out` in the code) and the targets $$Y$$.
+1. Retrieve saved tensors: embeddings, targets, the per-token log-sum-exp, and logit averages.
+2. Recompute the logits ($$C^{\mathsf{T}} E$$) in chunks (like in the forward pass).
+3. Compute $$S = \exp(C^{\mathsf{T}} E - \operatorname{LSE})$$, the softmax probabilities.
+4. Compute $$\hat{S} = (S - Y) \odot g$$, using the upstream gradient $g$ (`d_out` in the code) and the targets $$Y$$.
+5. Compute $$\nabla E = C \hat{S}$$, the gradient of the query embeddings.
+6. Compute $$\nabla C = E \hat{S}^{\mathsf{T}}$$, the gradient of the class embeddings.
 
-Which looks like this in code:
+Steps 3–4 look like this in code:
 
 ```triton
 # Compute S
@@ -203,61 +280,23 @@ d_accum = tl.where(offs_v[None, :] < V, d_accum, 0.0)
 
 # Compute S - Y
 if HAS_TARGETS:
-   if HAS_SHIFT:
-      target_offs_b = offs_b + shift
-   else:
-      target_offs_b = offs_b
-
    targets = tl.load(Targets + target_offs_b, mask=target_offs_b < BMax, other=V + 1)
    is_target = targets[:, None] == offs_v[None, :]
    d_accum += tl.where(is_target, -1.0, 0.0) # <-- subtracting Y from S
 else:
    is_target = None
 
-# gradient filtering! Explained later
-should_skip = False
-if (FILTER_E_GRAD and COMPUTE_DE) and (FILTER_C_GRAD and COMPUTE_DC):
-   if _block_is_filtered(tl.abs(d_accum), filter_eps):
-      return
-elif (FILTER_E_GRAD and COMPUTE_DE) or (FILTER_C_GRAD and COMPUTE_DC):
-   should_skip = _block_is_filtered(tl.abs(d_accum), filter_eps)
-
-if HAS_SOFTCAP:
-   d_accum = tl_softcapping_grad(d_accum, accum, softcap)
-
-if ITEM_DO:
-   d_out = tl.load(dOut)
-else:
-   if HAS_SHIFT:
-      d_out_offs_b = offs_b + shift
-   else:
-      d_out_offs_b = offs_b
-
-   d_out = tl.load(dOut + d_out_offs_b, mask=d_out_offs_b < BMax, other=0.0)[:, None]
+# (gradient filtering happens here — covered in the next section)
 
 d_out = grad_scale * d_out
 
-# The final sum we're looking for: S_hat = (S - Y) * upstream_grad
+# The final product we're looking for: S_hat = (S - Y) * upstream_grad
 d_accum = d_accum * d_out
-
 ```
 
-1. Compute $$\nabla E^T = \hat{S} C$$, the gradient of the query embeddings.
-2. Compute $$\nabla C^T = \hat{S}^T E$$, the gradient of the class embeddings.
+If this looks like a wall of mathy text, the main point is that steps 1–4 build the intermediate term $$\hat{S}$$, which steps 5–6 then consume. Steps 5–6 are matrix multiplications — expensive operations that we'd like to avoid if we can — and that brings us to the main optimization in the backward pass: **gradient filtering**.
 
-If you can recall chain-rule, you can see why $$\hat{S}$$ makes up the gradient of both the query and class embeddings.
-It is the key intermediate product in this series of steps.
-
-<br />
-
-If this looks like a wall of mathy text, the main point is that we need to go through steps 1-4, to create the intermediate term we'll be using in steps 5-6.
-Steps 5-6 are matrix multiplications, which are expensive operations that we'd like to avoid if we can, and that brings us to the main optimization in the backward pass: **gradient filtering**.
-
-<br />
-
----
-
-<br />
+### Gradient Filtering
 
 Before we dive into the gradient filtering, it helps to recall that $$\hat{S}$$ in the triton kernel is really $$\hat{S}_{\text{block}}$$, the gradient signal for a single block/vocabulary chunk.
 The same applies for $$S \to S_{\text{block}}$$ and the other terms.
@@ -291,22 +330,31 @@ if COMPUTE_DC:
 @triton.jit
 def _block_is_filtered(check_val: tl.tensor, filter_eps: tl.tensor) -> tl.tensor:
     return tl.reduce(check_val < filter_eps, None, tl_and_reduce_fn)
-
 ```
 
-`_block_is_filtered` checks if all values within `d_accum` (which is $$\hat{S}_{\text{block}}$$) are below our "near-zero" threshold. If so, we terminate the kernel early, or skip over some of the remaining matrix multiplications involved in calculating the gradient outputs $$\nabla E^T$$ and $$\nabla C^T$$.
+`_block_is_filtered` checks if all values within `d_accum` (which is $$\hat{S}_{\text{block}}$$) are below our "near-zero" threshold. If so, we terminate the kernel early, or skip over some of the remaining matrix multiplications involved in calculating the gradient outputs $$\nabla E$$ and $$\nabla C$$.
 
-<br />
+Why is this a reasonable approximation? After the softmax, the overwhelming majority of $$S$$ is astronomically small — the probability mass concentrates on a handful of plausible tokens. Contributions below `filter_eps` are around the noise floor of the accumulation's numerical precision anyway; skipping them trades an invisible amount of exactness for a lot of saved work.
 
-As a whole, the gradient filtering process is as follows:
+### Vocabulary Sorting
 
-1. Vocab sorting: sorting the vocab terms by their average logit to increase the number of "zero" gradient blocks we'll encounter in the gradient filtering step. This is a heuristic to help reduce the number of partially filled non-zero blocks whose gradients we need to compute; we want all "significant" blocks to be as dense and contiguous as possible. This happened before passing the inputs to the kernel.
-2. Gradient filtering: whenever $$\hat{S}$$ is too small, we can skip the expensive matrix multiplications in steps 5 and 6 and zero out the contributions from these blocks.
+There's a catch with filtering at block granularity: a block is only skippable if _every_ value in it is near zero. One confident token in an otherwise-dead block ruins the whole block.
+
+This is what `logit_avg` from the forward pass was for. Before launching the backward kernels, the vocabulary is sorted by average logit, so the consistently-plausible tokens cluster together into a few dense blocks — and everything else collapses into large, contiguous, entirely-skippable regions. It's a heuristic, but it directly increases the number of blocks that `_block_is_filtered` gets to throw away.
+
+As a whole, the gradient filtering process is:
+
+1. **Vocab sorting** (host-side, before kernel launch): sort vocabulary entries by their average logit to make "significant" blocks as dense and contiguous as possible.
+2. **Gradient filtering** (in-kernel): whenever $$\hat{S}_{\text{block}}$$ is entirely below `filter_eps`, skip the expensive matrix multiplications in steps 5–6 and zero out those blocks' contributions.
+
+<BlockSparsityGrid />
 
 ## Takeaways: Usage + Design
 
 Cut cross entropy is likely going to become the go-to implementation of cross-entropy going forward. The memory savings it presents are too good to pass up.
 
-As for its design, this approach to chunking, avoiding global memory loads, and perhaps even the zeroing-out and doing an "early stop" to expensive computations are methods that can be applied to other related problems such as kernel optimization.
+One caveat worth knowing: gradient filtering makes CCE technically _lossy_. Gradients below `filter_eps` are genuinely discarded, not deferred. The paper shows this has no measurable effect on training loss curves, but it is a knob you can turn — tightening `filter_eps` trades speed back for exactness.
+
+As for its design, the recipe here generalizes well beyond cross entropy: recompute blockwise in SRAM instead of materializing, reuse a cheap global statistic (the log-sum-exp) to avoid renormalization, and skip contributions below a chosen numerical threshold. Any loss over a huge output space could use this too.
 
 I'll definitely be writing more about kernel optimization and other similar breakdowns by the way, so if you found this interesting, consider following me on any of my socials.

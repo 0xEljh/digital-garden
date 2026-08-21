@@ -1,5 +1,6 @@
-import { Box, Button, Container, Flex, Text, Link, VStack, Heading } from "@chakra-ui/react";
+import { Box, Button, Container, Flex, Text, VStack, Heading } from "@chakra-ui/react";
 import { NavBar } from "@/components/common/nav";
+import { Link } from "@/components/ui/link";
 import { LuDownload, LuLink2 } from "react-icons/lu";
 import type { ReactElement } from "react";
 import type { NextPageWithLayout } from "./_app";
