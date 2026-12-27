@@ -1,9 +1,7 @@
 import { Heading, HStack, Stack, Text } from "@chakra-ui/react";
 import { Link } from "@/components/ui/link";
-import { useMemo } from "react";
 import { AsciiBarList } from "@/components/ui/ascii-bar";
-import { getAnalyticsForWindow } from "@/lib/utils/analytics";
-import type { AnalyticsData } from "@/types/analytics";
+import type { DashboardPreviewData } from "@/lib/dashboard/read";
 
 const formatHours = (hours: number): string => {
   if (hours < 1) {
@@ -13,20 +11,11 @@ const formatHours = (hours: number): string => {
 };
 
 interface DashboardPreviewProps {
-  analyticsData: AnalyticsData | null;
+  analyticsData: DashboardPreviewData;
 }
 
-export const DashboardPreview = ({ analyticsData }: DashboardPreviewProps) => {
-  const analytics = useMemo(() => {
-    if (!analyticsData) return null;
-    return getAnalyticsForWindow(analyticsData, "7d");
-  }, [analyticsData]);
-
-  const topTools =
-    analytics?.devToolsBreakdown.slice(0, 4).map((item) => ({
-      name: item.name,
-      value: item.percentage,
-    })) ?? [];
+export const DashboardPreview = ({ analyticsData: analytics }: DashboardPreviewProps) => {
+  const topTools = analytics?.topTools ?? [];
 
   return (
     <Stack gap={4} w="full">
@@ -74,7 +63,7 @@ export const DashboardPreview = ({ analyticsData }: DashboardPreviewProps) => {
 
         <HStack justify="space-between" pt={1}>
           <Text fontSize="xs" fontFamily="mono" color="fg.muted">
-            {analytics ? `${formatHours(analytics.totalActiveTime.hours)} active` : "awaiting telemetry"}
+            {analytics ? `${formatHours(analytics.activeHours)} active` : "awaiting telemetry"}
           </Text>
           <Link href="/dashboard">
             <Text
