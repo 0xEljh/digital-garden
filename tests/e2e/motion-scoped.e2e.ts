@@ -513,10 +513,11 @@ test.describe("reduced interaction recipes", () => {
   test("reduced tooltip and hover-card presentations do not translate or scale", async ({ page }, testInfo) => {
     test.skip(testInfo.project.use.isMobile === true, "These previews are hover-driven on touch layouts");
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("**/api/preview/**", route => route.fulfill({ json: {} }));
     await page.goto("/posts/cut-cross-entropy");
 
     const tooltipTrigger = page.getByRole("link", {
-      name: "GitHub - Apple ML Cut Cross Entropy",
+      name: "Apple ML Cut Cross Entropy",
       exact: true,
     });
     for (const event of ["pointerover", "pointerenter", "mouseover", "mouseenter"]) {
@@ -540,9 +541,16 @@ test.describe("reduced interaction recipes", () => {
   });
 });
 
+async function openTimelinePost(page: Page) {
+  // The layout depends on the iframe, not on the external video player loading.
+  await page.route(/youtube\.com\/embed\//, route => route.fulfill({ contentType: "text/html", body: "" }));
+  await page.route("**/api/preview/**", route => route.fulfill({ json: {} }));
+  await page.goto("/posts/transformation-of-the-transformer");
+}
+
 test.describe("prose presentation", () => {
-  test("quotes remain readable and default videos are two-thirds width", async ({ page }) => {
-    await page.goto("/posts/transformation-of-the-transformer");
+  test("quotes remain readable and default videos use the responsive prose width", async ({ page }) => {
+    await openTimelinePost(page);
 
     const quote = page.locator("blockquote").filter({
       hasText: "This is not a beginner's guide",
@@ -572,13 +580,14 @@ test.describe("prose presentation", () => {
       const container = wrapper?.parentElement;
       return element.getBoundingClientRect().width / container!.getBoundingClientRect().width;
     });
-    expect(widthRatio).toBeLessThanOrEqual(0.68);
+    const wide = await page.evaluate(() => matchMedia("(min-width: 48rem)").matches);
+    expect(widthRatio).toBeCloseTo(wide ? 5 / 6 : 1, 2);
   });
 });
 
 test("the reduced timeline renders a complete beam that does not follow scroll", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/posts/transformation-of-the-transformer");
+  await openTimelinePost(page);
   await expect(page.getByRole("heading", { name: "Timeline: Papers and Models" })).toBeVisible();
   await expect.poll(async () => (await timelineBeamMetrics(page)).clipHeight).toBeGreaterThan(0);
 
@@ -599,7 +608,7 @@ test("the reduced timeline renders a complete beam that does not follow scroll",
 
 test("the normal timeline beam follows scroll", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/posts/transformation-of-the-transformer");
+  await openTimelinePost(page);
   await expect(page.getByRole("heading", { name: "Timeline: Papers and Models" })).toBeVisible();
   await expect.poll(async () => (await timelineBeamMetrics(page)).clipHeight).toBeGreaterThan(0);
 
@@ -612,9 +621,12 @@ test("the normal timeline beam follows scroll", async ({ page }) => {
 
 test("chart links remain keyboard-operable", async ({ page }) => {
   await page.goto("/posts?view=chart");
-  const firstNode = page.locator('svg[aria-label^="Star chart"] [role="link"]').first();
+  const chart = page.getByRole("group", { name: /^Star chart/ });
+  const firstNode = chart.getByRole("link").first();
   await firstNode.focus();
   await expect(firstNode).toBeFocused();
+  const href = await firstNode.getAttribute("href");
+  expect(href).toMatch(/^\/posts\/[^/?]+/);
   await firstNode.press(" ");
-  await expect(page).toHaveURL(/\/posts\/[^?]+$/);
+  await expect(page).toHaveURL(href!);
 });

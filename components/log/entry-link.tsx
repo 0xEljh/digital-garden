@@ -1,4 +1,5 @@
 import {
+  ClientOnly,
   Link as ChakraLink,
   Text,
   type LinkProps as ChakraLinkProps,
@@ -10,6 +11,7 @@ import { glyphForStage } from "@/lib/content/schema";
 import { SITE } from "@/lib/site";
 import type { SearchRecord } from "@/lib/search/types";
 import searchIndex from "@/lib/generated/search-index.json";
+import { postHref, type View } from "./archive";
 import {
   LinkPreviewCard,
   type LinkPreview,
@@ -19,6 +21,9 @@ import {
   HoverCardRoot,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
+
+/** Only the post reader supplies an origin; other prose keeps its authored links. */
+export const ReaderOrigin = React.createContext<{ view: View; topic: string } | null>(null);
 
 /** Slug -> preview, lifted once from the search index (post records already
  *  carry title/excerpt/state/updated — no new build artifact). */
@@ -86,6 +91,7 @@ export function EntryLink(props: Record<string, unknown>) {
   void _node;
 
   const cls = classifyHref(href, SITE.url);
+  const origin = React.useContext(ReaderOrigin);
 
   if (cls.kind === "external") {
     return (
@@ -101,6 +107,9 @@ export function EntryLink(props: Record<string, unknown>) {
   }
 
   if (cls.kind === "post") {
+    const destination = origin && href && (origin.view === "observatory" || origin.topic)
+      ? postHref(cls.slug, origin.view, origin.topic, new URL(href, SITE.url))
+      : href;
     const preview = PREVIEW_BY_SLUG.get(cls.slug);
     if (preview) {
       return (
@@ -110,7 +119,7 @@ export function EntryLink(props: Record<string, unknown>) {
           positioning={{ placement: "top", gutter: 6 }}
         >
           <HoverCardTrigger asChild>
-            <ProseAnchor href={href} {...rest}>
+            <ProseAnchor href={destination} {...rest}>
               {preview.stage && (
                 <Text
                   as="span"
@@ -125,23 +134,26 @@ export function EntryLink(props: Record<string, unknown>) {
               {children}
             </ProseAnchor>
           </HoverCardTrigger>
-          <HoverCardContent
-            bg="surface.panel"
-            borderWidth="1px"
-            borderColor="accent.subtle"
-            borderRadius="md"
-            boxShadow="lg"
-            maxW="320px"
-            p={3}
-          >
-            <LinkPreviewCard preview={preview} />
-          </HoverCardContent>
+          {/* A portal renders inline on the server, where a div would split the MDX paragraph. */}
+          <ClientOnly>
+            <HoverCardContent
+              bg="surface.panel"
+              borderWidth="1px"
+              borderColor="accent.subtle"
+              borderRadius="md"
+              boxShadow="lg"
+              maxW="320px"
+              p={3}
+            >
+              <LinkPreviewCard preview={preview} />
+            </HoverCardContent>
+          </ClientOnly>
         </HoverCardRoot>
       );
     }
     // Internal post link with no index entry — plain in-tab.
     return (
-      <ProseAnchor href={href} {...rest}>
+      <ProseAnchor href={destination} {...rest}>
         {children}
       </ProseAnchor>
     );

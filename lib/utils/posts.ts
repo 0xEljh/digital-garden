@@ -160,14 +160,17 @@ const parsePostMetadataFile = async (
   );
 };
 
-/**
- * Sort posts by date descending (newest first)
- */
-const sortByDateDesc = <T extends { date: string }>(posts: T[]): T[] =>
-  posts.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+/** Activity order for the recent log, archive and reader navigation. */
+export function sortByTendedDesc<T extends Pick<PostMetaData, "tended" | "date">>(
+  posts: T[]
+): T[] {
+  return posts.sort((a, b) =>
+    Date.parse(b.tended) - Date.parse(a.tended) || Date.parse(b.date) - Date.parse(a.date)
+  );
+}
 
 /**
- * Load all posts, sorted by date descending
+ * Load all posts, most recently updated first.
  */
 export async function loadPosts(): Promise<Post[]> {
   const postFiles = await fs.readdir(POSTS_DIR);
@@ -175,11 +178,11 @@ export async function loadPosts(): Promise<Post[]> {
 
   const posts = await Promise.all(mdxFiles.map(parsePostFile));
 
-  return sortByDateDesc(posts);
+  return sortByTendedDesc(posts);
 }
 
 /**
- * Load all posts metadata (no content), sorted by date descending
+ * Load all posts metadata (no content), most recently updated first.
  */
 export async function loadPostsMetadata(): Promise<PostMetaData[]> {
   const postFiles = await fs.readdir(POSTS_DIR);
@@ -187,7 +190,7 @@ export async function loadPostsMetadata(): Promise<PostMetaData[]> {
 
   const posts = await Promise.all(mdxFiles.map(parsePostMetadataFile));
 
-  return sortByDateDesc(posts);
+  return sortByTendedDesc(posts);
 }
 
 /**

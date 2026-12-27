@@ -1,5 +1,6 @@
-import { Box, Container, Heading, HStack, Stack, Text } from "@chakra-ui/react";
+import { HStack, Stack, Text } from "@chakra-ui/react";
 import { GetStaticPaths, GetStaticProps } from "next";
+import { useRouter } from "next/router";
 import { MDXRemote } from "next-mdx-remote";
 import { loadPosts } from "@/lib/utils/posts";
 import type { Post } from "@/types/posts";
@@ -15,10 +16,12 @@ import { useEffect } from "react";
 import { useAnalytics } from "@/components/common/analytics-provider";
 import Head from "next/head";
 import type { HeadMetaProps } from "@/types/head-meta";
-import { CategoryTags } from "@/components/log/category-tag";
-import { EntryMeta } from "@/components/log/entry-meta";
-import { StageNote } from "@/components/log/stage-badge";
-import { EntryLink } from "@/components/log/entry-link";
+import { SITE_URL } from "@/lib/site";
+import { matchesTopic } from "@/lib/chart/layout";
+import { usePostView, type IndexEntry } from "@/components/log/archive";
+import { PostHeader } from "@/components/log/post-header";
+import { EntryLink, ReaderOrigin } from "@/components/log/entry-link";
+import styles from "@/components/log/post-archive.module.css";
 
 interface RelatedRow {
   slug: string;
@@ -29,6 +32,7 @@ interface RelatedRow {
 
 interface PostPageProps {
   post: Post;
+  entries: IndexEntry[];
   related: RelatedRow[];
   backlinks: { slug: string; title: string }[];
   headMeta?: HeadMetaProps;
@@ -102,18 +106,23 @@ export const getStaticProps: GetStaticProps<PostPageProps> = async ({
   return {
     props: {
       post,
+      entries: posts.map(({ slug, title, categories, outgoing }) => ({ slug, title, categories, outgoing })),
       related,
       backlinks,
       headMeta: {
         title: post.title,
         description: post.excerpt,
+        url: `${SITE_URL}/posts/${post.slug}`,
       },
     },
   };
 };
 
-export default function PostPage({ post, related, backlinks }: PostPageProps) {
+export default function PostPage({ post, entries, related, backlinks }: PostPageProps) {
   const posthog = useAnalytics();
+  const view = usePostView();
+  const { query } = useRouter();
+  const topic = typeof query.topic === "string" && matchesTopic(post, query.topic) ? query.topic : "";
 
   useEffect(() => {
     posthog?.capture?.("view_post", {
@@ -140,31 +149,17 @@ export default function PostPage({ post, related, backlinks }: PostPageProps) {
   };
 
   return (
-    <>
+    <ReaderOrigin.Provider value={{ view, topic }}>
       <Head>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </Head>
-      <Box py={{ base: 8, md: 12 }}>
-        {/* Chakra v3 has no `container.*` size tokens — use 5xl (64rem ≈ v2 container.lg). */}
-        <Container maxW="5xl" px={{ base: 4, md: 12, lg: 24 }}>
+      <main className={styles.reader}>
+        <article>
           <Stack gap={8}>
-            <Stack gap={4}>
-              <Heading size="2xl" fontFamily="heading">
-                {post.title}
-              </Heading>
-              <CategoryTags categories={post.categories} linkify />
-              <EntryMeta
-                stage={post.stage}
-                date={post.date}
-                tended={post.tended}
-                readTime={post.readTime}
-                confidence={post.confidence}
-              />
-              <StageNote stage={post.stage} />
-            </Stack>
+            <PostHeader key={post.slug} post={post} entries={entries} view={view} topic={topic} />
             <StyledProse>
               <MDXRemote {...post.content} components={mdxComponents} />
             </StyledProse>
@@ -224,8 +219,8 @@ export default function PostPage({ post, related, backlinks }: PostPageProps) {
               </Stack>
             )}
           </Stack>
-        </Container>
-      </Box>
-    </>
+        </article>
+      </main>
+    </ReaderOrigin.Provider>
   );
 }
