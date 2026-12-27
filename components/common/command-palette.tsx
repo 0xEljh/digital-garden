@@ -114,7 +114,7 @@ function CommandPalette({ open, seed, onOpenChange, finalFocusEl }: PaletteProps
     () => ({
       navigate: (url) => {
         onOpenChange(false);
-        if (/^https?:|\.xml(\?|$)/.test(url)) window.location.assign(url);
+        if (/^https?:|\.xml(\?|$)|^\/learning(?:\/|[?#]|$)/.test(url)) window.location.assign(url);
         else void router.push(url);
       },
       printLine: (line) => setOutput(line),

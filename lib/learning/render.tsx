@@ -1,0 +1,85 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
+import { DEFAULT_DISPLAY_THEME, DISPLAY_THEMES } from "../display-theme";
+import type { Entry } from "./compile";
+import { Reader, type Listing, type Page } from "./reader/page";
+
+const source = (path: string) => join(import.meta.dir, path);
+
+async function clientScript() {
+  const bundle = await Bun.build({
+    entrypoints: [source("reader/client.tsx")],
+    target: "browser",
+    format: "iife",
+    minify: true,
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  });
+  if (!bundle.success || bundle.outputs.length !== 1) {
+    throw new AggregateError(bundle.logs, "Expected one standalone learning reader script");
+  }
+  return (await bundle.outputs[0].text()).replaceAll(/<\/script/gi, "<\\/script");
+}
+
+async function font(name: string, weight: string, file: string, style = "normal") {
+  const data = await readFile(file, "base64");
+  return `@font-face{font-family:"${name}";font-weight:${weight};font-style:${style};src:url(data:font/woff2;base64,${data}) format("woff2")}`;
+}
+
+function serif(weight: string, style = "normal") {
+  const file = require.resolve(`@fontsource/ibm-plex-serif/files/ibm-plex-serif-latin-${weight}-${style}.woff2`);
+  return font("IBM Plex Serif", weight, file, style);
+}
+
+async function license(name: string) {
+  const file = join(require.resolve(`${name}/package.json`), "../LICENSE");
+  return `${name}\n${await readFile(file, "utf8")}`;
+}
+
+// Apply next-themes' saved palette before first paint. Local previews can have
+// storage disabled, in which case the default palette is already on <html>.
+const themeScript = `try {
+  const theme = localStorage.getItem("theme");
+  if (${JSON.stringify(DISPLAY_THEMES)}.includes(theme)) document.documentElement.dataset.theme = theme;
+} catch {}`;
+
+export async function createRenderer() {
+  const [script, styles, notices] = await Promise.all([
+    clientScript(),
+    Promise.all([
+      serif("400"), serif("400", "italic"), serif("600"),
+      font("Tickerbit", "400", source("../../public/fonts/Tickerbit-regular.woff2")),
+      font("Aeion Mono", "1 100", source("../../public/fonts/AeionMono-VariableVF.woff2")),
+      readFile(source("reader/reader.css"), "utf8"),
+    ]),
+    Promise.all(["react", "react-dom", "scheduler", "@fontsource/ibm-plex-serif"].map(license)),
+  ]);
+
+  function render(page: Page) {
+    const title = "entry" in page ? page.entry.title : "Learning log";
+    // JSON script elements are raw text in HTML. A literal '<' could close
+    // the element even inside a quoted string.
+    const data = JSON.stringify(page).replaceAll("<", "\\u003c");
+    return `<!doctype html>
+<html lang="en" data-theme="${DEFAULT_DISPLAY_THEME}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${renderToStaticMarkup(<title>{`${title} · Elijah Ng`}</title>)}
+<script>${themeScript}</script>
+<style>${styles.join("\n")}</style>
+</head>
+<body>
+<div id="learning">${renderToString(<Reader {...page} />)}</div>
+<script type="application/json" id="learning-data">${data}</script>
+<script>${script}</script>
+<!-- ${notices.join("\n")} -->
+</body>
+</html>`;
+  }
+
+  return {
+    detail: (entry: Entry, revision: string) => render({ entry, revision }),
+    index: (entries: Listing[]) => render({ entries }),
+  };
+}

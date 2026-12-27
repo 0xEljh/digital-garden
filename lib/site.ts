@@ -18,3 +18,6 @@ export const SITE = {
 } as const;
 
 export const SITE_URL = SITE.url;
+
+// Enable discovery at build time once the web server serves the static log.
+export const LEARNING_ENABLED = process.env.NEXT_PUBLIC_LEARNING_LOG === "1";

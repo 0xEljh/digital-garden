@@ -16,6 +16,7 @@ import matter from "gray-matter";
 
 import { coerceStage, deriveExcerpt } from "../lib/content/schema";
 import { labelForCategory } from "../lib/content/categories";
+import { LEARNING_ENABLED } from "../lib/site";
 import {
   buildSearchRecords,
   type PostLike,
@@ -33,6 +34,9 @@ const OUT = path.join(ROOT, "lib/generated/search-index.json");
 const ROUTES: RouteLike[] = [
   { title: "home", url: "/", subtitle: "operator screen" },
   { title: "log", url: "/posts", subtitle: "all entries" },
+  ...(LEARNING_ENABLED
+    ? [{ title: "learning", url: "/learning", subtitle: "illustrated explanations" }]
+    : []),
   { title: "portfolio", url: "/portfolio", subtitle: "projects & work" },
   { title: "stats", url: "/dashboard", subtitle: "time-accounting" },
   { title: "resume", url: "/resume", subtitle: "cv" },

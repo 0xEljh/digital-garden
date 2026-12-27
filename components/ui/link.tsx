@@ -27,7 +27,11 @@ export const Link = ({
       _hover={{ textDecoration: "none" }}
       {...chakraProps}
     >
-      <NextLink href={href}>{children}</NextLink>
+      {href === "/learning" || href.startsWith("/learning/") ? (
+        <a href={href}>{children}</a>
+      ) : (
+        <NextLink href={href}>{children}</NextLink>
+      )}
     </ChakraLink>
   );
 };

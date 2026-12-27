@@ -14,11 +14,13 @@ import {
 import { Link } from "@/components/ui/link";
 import { CollapsibleTrigger } from "@/components/ui/collapsible-trigger";
 import { useCommandPalette } from "@/components/common/command-palette";
+import { LEARNING_ENABLED } from "@/lib/site";
 
 const NAV_ITEMS = [
   { label: "home", href: "/" },
   { label: "portfolio", href: "/portfolio" },
   { label: "log", href: "/posts" },
+  ...(LEARNING_ENABLED ? [{ label: "learning", href: "/learning" }] : []),
   { label: "stats", href: "/dashboard" },
 ] as const;
 
@@ -26,11 +28,11 @@ export const NavbarLinks = (props: StackProps) => {
   return (
     <Stack
       direction={{ base: "column", md: "row" }}
-      gap={{ base: "6", md: "8" }}
+      gap={{ base: "6", md: LEARNING_ENABLED ? "5" : "8", lg: "8" }}
       {...props}
     >
       {NAV_ITEMS.map((item, index) => (
-        <HStack key={item.href} gap={{ base: "0", md: "8" }}>
+        <HStack key={item.href} gap={{ base: "0", md: LEARNING_ENABLED ? "5" : "8", lg: "8" }}>
           <Link
             fontFamily="heading"
             fontWeight="medium"
