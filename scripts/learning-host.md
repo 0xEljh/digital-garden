@@ -1,7 +1,8 @@
 # Serve the Learning log
 
-Install a pinned copy of the repository, including fonts and dependencies
-from `bun install --frozen-lockfile`, outside the site's deployment checkout.
+Install a pinned copy of the repository outside the site's deployment checkout.
+Run `bun install --frozen-lockfile` with development dependencies enabled.
+The writer needs the Markdown parser, HTML verifier, and fonts at runtime.
 Use Bun and Linux `flock` from util-linux. Run the writer as a dedicated
 account. Keep the installation read-only for that account.
 
@@ -21,6 +22,11 @@ Give the writer ownership and the web server's read-only group traversal
 permission. Set the group on the root and use the writer's primary group
 for new files. The writer creates private `state.json` files and group-readable
 HTML. Set `GARDEN_LEARNING_TARGET=public` only on the public writer.
+
+If the first `init` fails, inspect the state directory. If `current` exists,
+check the index before retrying. If `current` is missing and the directory
+contains only files from that first attempt, retry in a fresh empty directory.
+Never initialize over an existing log.
 
 Configure the publishing key with `restrict` and a forced command. The launcher
 must set the two variables above, use a fixed `PATH` and run
