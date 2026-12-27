@@ -1,5 +1,6 @@
 import type { GetServerSideProps } from "next";
 import Link from "next/link";
+import { useRouter } from "next/router";
 import { join } from "node:path";
 import { useState } from "react";
 import { Recap } from "@/components/dashboard/recap";
@@ -10,6 +11,7 @@ import type { Report } from "@/lib/dashboard/report";
 type DashboardProps = { data: Report | null; sample: boolean };
 
 export default function Dashboard({ data, sample }: DashboardProps) {
+  const { asPath } = useRouter();
   const [reset, setReset] = useState(0);
   return (
     <main className={styles.recap}>
@@ -30,7 +32,7 @@ export default function Dashboard({ data, sample }: DashboardProps) {
         )}
       </header>
       {data
-        ? <Recap key={`${data.range}-${reset}`} data={data} />
+        ? <Recap key={`${asPath}-${data.range}-${data.series.length}-${reset}`} data={data} />
         : <p className={styles.empty}>No time reports available yet.</p>}
     </main>
   );
