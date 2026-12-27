@@ -1,9 +1,9 @@
 import { Fragment, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useAnalytics } from "@/components/common/analytics-provider";
-import { matchesTopic } from "@/lib/chart/layout";
+import { entryNumber, matchesTopic } from "@/lib/chart/layout";
 import type { PostMetaData } from "@/types/posts";
-import { browse, displayDate, entryNumber, isNote, postHref, remember, useDeparture } from "./archive";
+import { browse, displayDate, isNote, postHref, remember, useDeparture } from "./archive";
 import { Plate, Specimen } from "./logbook-plates";
 import styles from "./logbook.module.css";
 
@@ -66,7 +66,9 @@ export function PostList({ posts, topic, source }: PostListProps) {
                     aria-expanded={open} aria-label={`Preview ${title}`} aria-controls={`${id}-preview`}
                     onClick={event => {
                       const row = event.currentTarget.closest("li");
-                      setExpanded(open ? expanded.filter(s => s !== slug) : [...expanded, slug]);
+                      const next = open ? expanded.filter(s => s !== slug) : [...expanded, slug];
+                      setExpanded(next);
+                      remember(slug, false, next);
                       if (!open) requestAnimationFrame(() => row?.scrollIntoView({ block: "nearest" }));
                     }}>
                     <Specimen slug={slug} />

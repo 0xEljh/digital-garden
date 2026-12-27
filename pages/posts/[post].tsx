@@ -121,8 +121,9 @@ export const getStaticProps: GetStaticProps<PostPageProps> = async ({
 export default function PostPage({ post, entries, related, backlinks }: PostPageProps) {
   const posthog = useAnalytics();
   const view = usePostView();
-  const { query } = useRouter();
-  const topic = typeof query.topic === "string" && matchesTopic(post, query.topic) ? query.topic : "";
+  // The filter describes the originating archive, not necessarily this article.
+  const { query: { topic: origin } } = useRouter();
+  const topic = typeof origin === "string" && entries.some(p => matchesTopic(p, origin)) ? origin : "";
 
   useEffect(() => {
     posthog?.capture?.("view_post", {

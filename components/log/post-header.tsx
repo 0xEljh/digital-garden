@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Constellation } from "@/components/chart/constellation";
-import { chartPlates } from "@/lib/chart/layout";
+import { chartPlates, entryNumber, matchesTopic } from "@/lib/chart/layout";
 import { slugifyCategory } from "@/lib/content/categories";
 import type { PostMetaData } from "@/types/posts";
 import {
-  archiveHref, browse, displayDate, entryNumber, isNote, postHref, remember,
+  archiveHref, browse, displayDate, isNote, postHref, remember, useBookmark,
   type IndexEntry, type View,
 } from "./archive";
 import { Specimen } from "./logbook-plates";
@@ -19,11 +19,19 @@ interface NavigationProps {
   topic: string;
 }
 
+function useReturnSlug({ post, entries, topic }: NavigationProps) {
+  const mark = useBookmark();
+  if (matchesTopic(post, topic)) return post.slug;
+  const visible = entries.filter(p => matchesTopic(p, topic));
+  return visible.find(p => p.slug === mark?.slug)?.slug ?? visible[0].slug;
+}
+
 function Wayfinder({ post, entries, topic }: NavigationProps) {
+  const slug = useReturnSlug({ post, entries, topic });
   const number = entryNumber(entries.length, entries.findIndex(p => p.slug === post.slug));
   return (
     <nav className={`${logbook.reading} ${logbook.wayfinder}`} aria-label="Post navigation">
-      <Link href={archiveHref("logbook", topic)} onClick={e => remember(post.slug, e.detail === 0)}>
+      <Link href={archiveHref("logbook", topic)} onClick={e => remember(slug, e.detail === 0)}>
         ← Logbook
       </Link>
       <details onKeyDown={event => {
@@ -60,13 +68,14 @@ function Wayfinder({ post, entries, topic }: NavigationProps) {
 }
 
 function Waypoint({ post, entries, topic }: NavigationProps) {
+  const slug = useReturnSlug({ post, entries, topic });
   const plates = chartPlates(entries, topic);
-  const page = plates.findIndex(plate => plate.some(s => s.post.slug === post.slug));
+  const page = plates.findIndex(plate => plate.some(s => s.post.slug === slug));
   const stars = plates[page];
-  const star = stars.find(s => s.post.slug === post.slug)!;
+  const star = stars.find(s => s.post.slug === slug)!;
   return (
     <nav aria-label="Post navigation" className={chart.waypoint}>
-      <Link href={archiveHref("observatory", topic, page + 1)} onClick={e => remember(post.slug, e.detail === 0)}>
+      <Link href={archiveHref("observatory", topic, page + 1)} onClick={e => remember(slug, e.detail === 0)}>
         ← Star chart
         <svg viewBox="32 57 408 366" width="58" height="52" aria-hidden="true">
           <g className={chart.links}><Constellation visible={stars} target={star} /></g>

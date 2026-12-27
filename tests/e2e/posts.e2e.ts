@@ -52,6 +52,76 @@ test("interactive prose and inline links keep the Observatory reading path", asy
   await expect(page).toHaveURL("/posts/topics/math?view=observatory");
 });
 
+for (const view of ["Logbook", "Observatory"]) {
+  test(`${view} keeps the archive topic after following a related post outside it`, async ({ page }) => {
+    await page.route("https://**", route => route.abort());
+    const chart = view === "Observatory";
+    const archive = `/posts/topics/triton${chart ? "?view=observatory" : ""}`;
+    await page.goto(archive);
+    const entries = chart
+      ? page.getByRole("group", { name: /^Star chart/ })
+      : page.getByRole("list", { name: "Posts" });
+    const start = entries.getByRole("link", { name: /GPU Programming Basics/ });
+    await start.press("Enter");
+    await page.getByRole("article").getByRole("link", { name: "LR Scheduling and SGD" }).last().click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("LR Scheduling and SGD");
+    await page.getByRole("link", { name: chart ? /← Star chart/ : /← Logbook/ }).press("Enter");
+    await expect(page).toHaveURL(archive);
+    await expect(start).toBeFocused();
+  });
+}
+
+test("the same post has the same number in both views", async ({ page }) => {
+  await page.goto("/posts/topics/math");
+  const title = "Derivation: Cross-Entropy";
+  await page.getByRole("list", { name: "Posts" }).getByRole("link", { name: title }).click();
+  const summary = page.getByRole("navigation", { name: "Post navigation" }).locator("summary");
+  const number = (await summary.innerText()).match(/\d+/)![0];
+  await page.getByRole("link", { name: /← Logbook/ }).click();
+  await page.getByRole("link", { name: "Observatory" }).click();
+  const chart = page.getByRole("group", { name: /^Star chart/ });
+  await expect(chart.getByRole("link", { name: title })).toHaveText(number);
+});
+
+test("each archive history entry restores keyboard focus on repeated visits", async ({ page }) => {
+  await page.goto("/posts/topics/math");
+  const entry = page.getByRole("list", { name: "Posts" }).getByRole("link", { name: "Derivation: Cross-Entropy" });
+  await entry.press("Enter");
+  await page.waitForURL(/\/posts\/cross-entropy/);
+  await page.getByRole("link", { name: /← Logbook/ }).press("Enter");
+  await expect(entry).toBeFocused();
+  const other = page.getByRole("list", { name: "Posts" }).getByRole("link", { name: "Cut Cross Entropy, Visualized" });
+  await other.press("Enter");
+  await page.waitForURL(/\/posts\/cut-cross-entropy/);
+  await page.goBack();
+  await expect(other).toBeFocused();
+  await page.goForward();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cut Cross Entropy, Visualized");
+  await page.goBack();
+  await expect(other).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Derivation: Cross-Entropy");
+  await page.goBack();
+  await expect(entry).toBeFocused();
+});
+
+test("a manually closed preview stays closed across view changes", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Inline touch previews");
+  await page.goto("/posts");
+  const preview = page.getByRole("button", { name: "Preview LR Scheduling and SGD" });
+  await preview.tap();
+  await page.getByRole("link", { name: "LR Scheduling and SGD" }).tap();
+  await page.waitForURL("/posts/classic-sgd");
+  await page.goBack();
+  await expect(preview).toHaveAttribute("aria-expanded", "true");
+  await preview.tap();
+  await expect(preview).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("link", { name: "Observatory" }).tap();
+  await expect(page.getByRole("group", { name: /^Star chart/ })).toBeVisible();
+  await page.getByRole("link", { name: "Logbook" }).tap();
+  await expect(preview).toHaveAttribute("aria-expanded", "false");
+});
+
 test("previewing and reading are distinct actions", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/posts");

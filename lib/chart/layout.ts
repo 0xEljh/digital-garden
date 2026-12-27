@@ -21,6 +21,8 @@ export function matchesTopic(post: Pick<ChartPost, "categories">, topic: string)
   return !topic || post.categories.some(c => slugifyCategory(c) === topic);
 }
 
+export const entryNumber = (total: number, index: number) => String(total - index).padStart(2, "0");
+
 /** Position first, then mask non-matches so a filter never moves a star. */
 export function chartPlates<T extends ChartPost>(posts: T[], topic = "") {
   const plates: Star<T>[][] = [];
@@ -28,7 +30,7 @@ export function chartPlates<T extends ChartPost>(posts: T[], topic = "") {
     const plate = posts.slice(start, start + slots.length).flatMap((post, index) => {
       if (!matchesTopic(post, topic)) return [];
       const [x, y] = slots[index];
-      const number = String(start + index + 1).padStart(2, "0");
+      const number = entryNumber(posts.length, start + index);
       return [{ post, x, y, index, number }];
     });
     if (plate.length) plates.push(plate);

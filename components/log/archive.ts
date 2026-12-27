@@ -30,24 +30,34 @@ const date = new Intl.DateTimeFormat("en-GB", {
 
 export const displayDate = (value: string) => date.format(new Date(value));
 export const isNote = (post: PostMetaData) => post.readTime <= 5;
-export const entryNumber = (total: number, index: number) => String(total - index).padStart(2, "0");
 
-// The URL owns the view and filter. Only the last selection and open previews
-// are ephemeral; hovering and aiming should never add browser history entries.
-let departure: { slug: string; expanded: string[]; keyboard: boolean } | undefined;
+// Next's Pages Router assigns a key per history entry, even for identical
+// URLs. Keep the return target for Back/Forward separate from the next visit.
+type Bookmark = { slug: string; expanded: string[]; keyboard: boolean };
+const visits = new Map<string, Bookmark>();
+let departure: Bookmark | undefined;
 
 export function remember(slug: string, keyboard: boolean, expanded = departure?.expanded ?? []) {
   departure = { slug, expanded, keyboard };
+  const key = window.history.state?.key;
+  if (key) visits.set(key, departure);
+}
+
+export function useBookmark() {
+  const [mark] = useState(() => {
+    if (typeof window === "undefined") return;
+    return visits.get(window.history.state?.key) ?? departure;
+  });
+  return mark;
 }
 
 export function useDeparture(prefix: "logbook" | "star") {
-  const [mark] = useState(() => departure);
+  const mark = useBookmark();
   useEffect(() => {
-    if (!mark?.keyboard) return;
+    if (!mark) return;
+    departure = { ...mark, keyboard: false };
+    if (!mark.keyboard) return;
     const frame = requestAnimationFrame(() => {
-      // Restore focus on return, but don't steal it on later filter changes.
-      if (departure !== mark) return;
-      departure = { ...mark, keyboard: false };
       document.getElementById(`${prefix}-${mark.slug}`)?.focus();
     });
     return () => cancelAnimationFrame(frame);
