@@ -37,10 +37,14 @@ type Bookmark = { slug: string; expanded: string[]; keyboard: boolean };
 const visits = new Map<string, Bookmark>();
 let departure: Bookmark | undefined;
 
+function saveVisit(mark: Bookmark) {
+  const key = window.history.state?.key;
+  if (key) visits.set(key, mark);
+}
+
 export function remember(slug: string, keyboard: boolean, expanded = departure?.expanded ?? []) {
   departure = { slug, expanded, keyboard };
-  const key = window.history.state?.key;
-  if (key) visits.set(key, departure);
+  saveVisit(departure);
 }
 
 export function useBookmark() {
@@ -55,6 +59,9 @@ export function useDeparture(prefix: "logbook" | "star") {
   const mark = useBookmark();
   useEffect(() => {
     if (!mark) return;
+    // A reader's return link creates a fresh archive visit. It may end in
+    // a view switch without another article click to record its focus.
+    saveVisit(mark);
     departure = { ...mark, keyboard: false };
     if (!mark.keyboard) return;
     const frame = requestAnimationFrame(() => {

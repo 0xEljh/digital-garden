@@ -105,6 +105,26 @@ test("each archive history entry restores keyboard focus on repeated visits", as
   await expect(entry).toBeFocused();
 });
 
+test("switching views preserves the keyboard return point of each archive visit", async ({ page }) => {
+  await page.goto("/posts");
+  const log = page.getByRole("list", { name: "Posts" });
+  const original = log.getByRole("link", { name: "Cut Cross Entropy, Visualized" });
+  await original.press("Enter");
+  await page.getByRole("link", { name: /← Logbook/ }).press("Enter");
+  await expect(original).toBeFocused();
+  await page.getByRole("link", { name: "Observatory", exact: true }).press("Enter");
+  const other = page.getByRole("group", { name: /^Star chart/ })
+    .getByRole("link", { name: "Derivation: Cross-Entropy" });
+  await other.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Derivation: Cross-Entropy");
+  await page.goBack();
+  await expect(other).toBeFocused();
+  await page.goBack();
+  await expect(original).toBeFocused();
+  await page.goForward();
+  await expect(other).toBeFocused();
+});
+
 test("a manually closed preview stays closed across view changes", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Inline touch previews");
   await page.goto("/posts");
