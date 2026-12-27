@@ -16,6 +16,10 @@ Select **4 weeks** or **12 weeks** to see totals. Hover over a week to
 preview it. Click, tap, or use the chart's arrow keys to select that week
 for all sections. Press **Escape** on the chart to restore the period.
 
+To test browser history on desktop and mobile, run `bun run test:e2e recap.e2e.ts`.
+Playwright starts a server with sample data. If you already run a server on
+port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
+
 ## Import weekly agent totals
 
 1. Prepare a JSON file outside the public directory. Use the following
