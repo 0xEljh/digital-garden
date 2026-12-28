@@ -97,9 +97,18 @@ const ResumePage: NextPageWithLayout = () => {
         {/* Experience */}
         <ResumeSection title="Experience">
           <ExperienceEntry
+            title="Chief Technology Officer"
+            company="Eigenform AI"
+            date="2026-Present"
+            bullets={[
+              "Research and infra development for AI self training.",
+              "Building tools for applied AI in geology and scientific discovery."
+            ]}
+          />
+          <ExperienceEntry
             title="Technical Cofounder"
             company="IBVC Inc. (Legal/Real Estate Tech)"
-            date="2025–Present"
+            date="2025"
             bullets={[
               "Designed and deployed a Prefect-based ETL pipeline consolidating 50+ legal/real estate data sources into a unified data lake; processed 3k records/day with idempotent and checkpointed runs, growing qualified leads by 10x YoY.",
               "Implemented OpenTelemetry-based observability with LLM-enriched diagnostics to expedite pipeline debugging",
