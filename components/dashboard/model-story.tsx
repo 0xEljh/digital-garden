@@ -154,8 +154,8 @@ function Trend({ series, active, trace, inspect, pin }: {
   </div>;
 }
 
-export function ModelStory({ current, series, pinned, pin }: {
-  current: Summary; series: Summary[]; pinned: number | null; pin: (i: number | null) => void;
+export function ModelStory({ current, series, initial, pinned, pin }: {
+  current: Summary; series: Summary[]; initial: number | null; pinned: number | null; pin: (i: number | null) => void;
 }) {
   const [preview, inspect] = useState<number | null>(null);
   const [model, select] = useState<Model | null>(null);
@@ -166,8 +166,8 @@ export function ModelStory({ current, series, pinned, pin }: {
   const label = active === null && series.length > 1 ? `All ${series.length} weeks` : detail.range;
   const trace = hovered ?? model;
   const trend = series.length > 1 && current.models.length > 0;
-  const comparing = series.length === 2;
-  const initial = comparing ? 1 : null;
+  const atFirst = initial !== null && pinned === 0;
+  const atLast = initial !== null && pinned === series.length - 1;
   const resettable = pinned !== initial || model !== null;
   function reset() {
     inspect(null);
@@ -194,14 +194,15 @@ export function ModelStory({ current, series, pinned, pin }: {
     <div className={styles.inspector}>
       <div className={`${styles.columns} ${styles.totals}`}>
         <div className={styles.controls}>
-          {series.length > 1 && <button type="button" aria-label="Previous week" onClick={() => step(-1)}
-            disabled={comparing && pinned === 0}>←</button>}
+          {/* Keep focus at a comparison boundary so Escape can still reset the week. */}
+          {series.length > 1 && <button type="button" aria-label="Previous week" aria-disabled={atFirst}
+            onClick={atFirst ? undefined : () => step(-1)}>←</button>}
           <button className={styles.reset} type="button" disabled={!resettable} onClick={reset}
             aria-label={resettable ? `Reset to ${current.range}` : label}>
             {label}{resettable && <span aria-hidden="true"> ×</span>}
           </button>
-          {series.length > 1 && <button type="button" aria-label="Next week" onClick={() => step(1)}
-            disabled={comparing && pinned === 1}>→</button>}
+          {series.length > 1 && <button type="button" aria-label="Next week" aria-disabled={atLast}
+            onClick={atLast ? undefined : () => step(1)}>→</button>}
         </div>
         <span><small>Agent time</small>{measured}</span>
         <span><small>Avg / run</small>{average(detail.averageSeconds)}</span>
@@ -244,5 +245,8 @@ export function ModelStory({ current, series, pinned, pin }: {
       <span>Timed work only. Parallel runs count separately.</span>
       <span>{detail.apiMicros === null ? "— API estimate unavailable" : "Estimated API cost · not actual spend"}</span>
     </div>
+    {pinned !== null && pinned !== initial && <button type="button" className={styles.reset + " " + styles.scope} onClick={reset}>
+      Showing {series[pinned].range} · Reset to {current.range} ×
+    </button>}
   </section>;
 }

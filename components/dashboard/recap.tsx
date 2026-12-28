@@ -51,10 +51,7 @@ export function Recap({ data }: { data: Report }) {
   const [pinned, pin] = useState<number | null>(initial);
   const summary = pinned === null ? current : series[pinned];
   return <>
-    <ModelStory {...{ current, series, pinned, pin }} />
-    {pinned !== initial && <button type="button" className={styles.reset + " " + styles.scope} onClick={() => pin(initial)}>
-      Showing {summary.range} · Reset to {current.range} ×
-    </button>}
+    <ModelStory {...{ current, series, initial, pinned, pin }} />
     {summary.available && <>
       <Handoffs key={summary.range} summary={summary} />
       <section className={styles.chapter}>

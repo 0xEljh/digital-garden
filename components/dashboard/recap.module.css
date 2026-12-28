@@ -165,7 +165,7 @@
 .reset:disabled { color: var(--muted); }
 .reset:enabled:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .25em; }
 .scope { margin-top: 1rem; }
-.scope + .chapter { margin-top: .5rem; }
+.story:has(.scope) + .chapter { margin-top: .5rem; }
 .row {
   min-height: 2.75rem;
   border-bottom: 1px solid var(--edge);
@@ -202,8 +202,8 @@
 }
 .controls .reset { min-width: 16ch; font-size: .9375rem; }
 .controls .reset:disabled { color: var(--text); }
-.controls button:disabled:not(.reset) { color: var(--rule); }
-.controls button:enabled:is(:hover, :focus-visible) { background: var(--panel); }
+.controls button[aria-disabled="true"] { color: var(--rule); cursor: default; }
+.controls button:enabled:not([aria-disabled="true"]):is(:hover, :focus-visible) { background: var(--panel); }
 .totals small { display: block; color: var(--muted); font: 44 .8125rem/1.55 var(--mono); }
 .notes { margin-top: 1rem; }
 .notes, .note { color: var(--muted); font-size: .8125rem; }

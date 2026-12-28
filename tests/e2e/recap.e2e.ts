@@ -1,5 +1,18 @@
 import { expect, test } from "@playwright/test";
 
+test("one-week comparison keeps Escape available at the previous week", async ({ page }) => {
+  await page.goto("/dashboard?weeks=1");
+  const previous = page.getByRole("button", { name: "Previous week" });
+  const next = page.getByRole("button", { name: "Next week" });
+  await previous.press("Enter");
+  await expect(previous).toBeDisabled();
+  await page.keyboard.press("Enter");
+  await expect(next).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(next).toBeDisabled();
+  await expect(page.getByText(/61 confirmed/)).toBeVisible();
+});
+
 test("keyboard week selection takes precedence over a stationary pointer", async ({ page }) => {
   await page.goto("/dashboard?weeks=4");
   const next = page.getByRole("button", { name: "Next week" });
@@ -11,6 +24,16 @@ test("keyboard week selection takes precedence over a stationary pointer", async
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: /^Showing 30 Nov–6 Dec/ })).toBeVisible();
   await expect(chart).toHaveAttribute("aria-valuetext", "30 Nov–6 Dec");
+
+  const trace = page.getByRole("button", { name: /^Trace Claude Opus/ });
+  await trace.press("Enter");
+  await expect(trace).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^Showing / }).focus();
+  await chart.hover({ position: { x: 2, y: 50 } });
+  await expect(chart).toHaveAttribute("aria-valuetext", "23 Nov–29 Nov");
+  await page.keyboard.press("Enter");
+  await expect(chart).toHaveAttribute("aria-valuetext", "All 4 weeks");
+  await expect(trace).toHaveAttribute("aria-pressed", "false");
 });
 
 test("both sides of a selected handoff count just the selected tasks", async ({ page }) => {
