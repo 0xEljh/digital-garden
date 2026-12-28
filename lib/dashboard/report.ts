@@ -80,7 +80,7 @@ export function report(weeks: Week[], activity: Activity[], requested?: string |
   const dates = [...byDate.keys(), ...activity.map(d => d.start)];
   const last = Math.max(...dates);
   const monday = last - ((new Date(last).getUTCDay() + 6) % 7) * dayMs;
-  const end = Math.max(monday + weekMs, activity.length && desktopEnd ? desktopEnd : -Infinity);
+  const end = Math.max(monday + weekMs, desktopEnd ?? -Infinity);
   const count = Math.ceil((end - Math.min(...dates)) / weekMs);
   const periods = [1, 4, 12].filter(p => count >= p);
   const period = periods.find(p => requested === String(p)) ?? (count >= 4 ? 4 : 1);

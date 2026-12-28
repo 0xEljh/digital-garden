@@ -145,6 +145,8 @@
 .tick:not([data-edge="true"]) .pointName { display: none; }
 .tick[data-active="true"] { z-index: 1; }
 .tick[data-active="true"] .point { outline: 1px solid currentColor; opacity: 1; }
+/* Adjacent samples are closer than half a full model label at 12 weeks. */
+.graphic[data-weeks="12"] .point[data-label="false"] { display: none; }
 .graphic[data-weeks="12"] [data-tracing="true"] .pointName { display: none; }
 .graphic[data-weeks="12"] [data-tracing="true"] .point { padding-inline: .2rem; }
 

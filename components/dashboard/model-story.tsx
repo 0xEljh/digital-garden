@@ -213,8 +213,8 @@ export function ModelStory({ current, series, pinned, pin }: {
       <div className={`${styles.columns} ${styles.key}`} aria-hidden="true">
         <span>Model</span><span>Share</span><span>Time</span><span>API est.</span>
       </div>
-      {[...current.models].sort((a, b) => b.seconds - a.seconds).map(({ name }) => {
-        const m = detail.models.find(row => row.name === name)!;
+      {[...detail.models].sort((a, b) => b.seconds - a.seconds).map(m => {
+        const { name } = m;
         const mean = average(m.averageSeconds);
         return <button key={name} className={`${styles.columns} ${styles.row}`} type="button"
           aria-label={`Trace ${name}: ${percent(m.share)} of agent time, ${time(m.seconds)}, ${mean} per run, ${usd(m.apiMicros)} API estimate`}

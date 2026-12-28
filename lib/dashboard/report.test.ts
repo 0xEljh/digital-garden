@@ -83,6 +83,11 @@ describe("weekly public recap", () => {
     expect(data.current).toMatchObject({ reportedWeeks: 4, seconds: 600, apiMicros: null });
     expect(data.current.activity?.seconds).toBe(600);
     expect(report(agent, days, "1")?.current.seconds).toBeNull();
+    // A successful export with no observations still anchors the calendar.
+    const gap = report(agent, [], "1", Date.parse("2025-02-03"))!;
+    expect(gap.range).toBe("27 Jan–2 Feb 2025");
+    expect(gap.current).toMatchObject({ seconds: null, activity: null });
+    expect(gap.series[0].seconds).toBe(240);
   });
 
   test("prices disjoint token buckets before rounding; missing pricing remains unknown", () => {
