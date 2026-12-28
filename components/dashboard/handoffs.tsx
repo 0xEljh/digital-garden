@@ -7,7 +7,8 @@ import styles from "./recap.module.css";
 type Usage = Summary["models"][number];
 type Side = "delegated" | "executed";
 type Route = { from?: Model; to?: Model };
-const byCount = (summary: Summary, side: Side) => [...summary.models].sort((a, b) => b[side] - a[side]);
+const byCount = (summary: Summary, side: Side) => summary.models
+  .filter(m => m.delegated || m.executed).sort((a, b) => b[side] - a[side]);
 const tasks = (count: number) => `${count} ${count === 1 ? "task" : "tasks"}`;
 
 function matches(route: Route, focus: Route) {

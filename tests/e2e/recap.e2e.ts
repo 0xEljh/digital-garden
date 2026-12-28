@@ -1,5 +1,22 @@
 import { expect, test } from "@playwright/test";
 
+test("both sides of a selected handoff count just the selected tasks", async ({ page }) => {
+  await page.goto("/dashboard?weeks=1");
+  await expect(page.getByText(/Sample data/)).toBeVisible();
+  const totals = () => page.locator("[data-side]").evaluateAll(banks => banks.map(bank =>
+    [...bank.querySelectorAll("button")].reduce((sum, row) =>
+      sum + Number(row.ariaLabel?.match(/(?:delegated|executed) (\d+)/)?.[1]), 0)));
+  expect(await totals()).toEqual([61, 61]);
+  const sender = page.getByRole("button", { name: /^Astra 6.3 delegated 45/ });
+  await sender.click();
+  await page.mouse.move(0, 0);
+  expect(await totals()).toEqual([45, 45]);
+  await page.getByRole("button", { name: "Astra 6.3 to Neon: 26 tasks" }).press("Enter");
+  expect(await totals()).toEqual([26, 26]);
+  await page.keyboard.press("Escape");
+  expect(await totals()).toEqual([61, 61]);
+});
+
 test("dashboard history restores period totals even when the dates match", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(

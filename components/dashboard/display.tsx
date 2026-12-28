@@ -38,7 +38,13 @@ export function time(seconds: number) {
 export const average = (seconds: number | null) => seconds === null
   ? "—" : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 export const usd = (micros: number | null) => micros === null ? "—" : `$${(Math.round(micros / 10000) / 100).toFixed(2)}`;
-export const percent = (fraction: number) => fraction ? `${(fraction * 100).toFixed(1)}%` : "0%";
+export function percent(fraction: number) {
+  if (!fraction) return "0%";
+  if (fraction === 1) return "100%";
+  if (fraction < .0005) return "<0.1%";
+  if (fraction >= .9995) return ">99.9%";
+  return `${(fraction * 100).toFixed(1)}%`;
+}
 
 export function Mark({ name }: { name: Model }) {
   return <svg className={styles.mark} aria-hidden="true" viewBox="0 0 16 16">

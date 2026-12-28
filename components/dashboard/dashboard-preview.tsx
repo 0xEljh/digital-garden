@@ -63,7 +63,7 @@ export const DashboardPreview = ({ analyticsData: analytics }: DashboardPreviewP
 
         <HStack justify="space-between" pt={1}>
           <Text fontSize="xs" fontFamily="mono" color="fg.muted">
-            {analytics ? `${formatHours(analytics.activeHours)} active` : "awaiting telemetry"}
+            {analytics ? `${formatHours(analytics.activeHours)} active · ${analytics.daysIncluded}/7 days` : "awaiting telemetry"}
           </Text>
           <Link href="/dashboard">
             <Text
