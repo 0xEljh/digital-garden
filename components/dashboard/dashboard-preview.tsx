@@ -46,10 +46,16 @@ export const DashboardPreview = ({ analyticsData: analytics }: DashboardPreviewP
           </HStack>
         </Stack>
 
+        {analytics && (
+          <Text fontSize="xs" fontFamily="mono" color="text.meta">
+            week ending {analytics.weekEnding} UTC
+          </Text>
+        )}
+
         {topTools.length > 0 && (
           <Stack gap={2}>
             <Text fontSize="xs" fontFamily="mono" color="text.meta">
-              tools · {analytics?.daysIncluded ?? 0}d window
+              tools
             </Text>
             <AsciiBarList
               data={topTools}

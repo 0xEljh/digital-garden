@@ -179,7 +179,9 @@ test("home uses the last completed desktop week, even with missing days", async 
     const header = { version: 1, timezone: "UTC", through: "2025-01-20" };
     const minimal = day("2025-01-14", 1800);
     await writeFile(path, JSON.stringify({ ...header, daily: [minimal] }));
-    expect(await readDashboardPreview(dir)).toEqual({ daysIncluded: 1, activeHours: 0.5, topTools: [] });
+    expect(await readDashboardPreview(dir)).toEqual({
+      weekEnding: "19 Jan 2025", daysIncluded: 1, activeHours: 0.5, topTools: [],
+    });
     await writeFile(path, JSON.stringify({
       ...header, daily: [day("2025-01-12", 3600), minimal, {
         ...day("2025-01-13", 1800),
@@ -188,7 +190,7 @@ test("home uses the last completed desktop week, even with missing days", async 
       }],
     }));
     expect(await readDashboardPreview(dir)).toEqual({
-      daysIncluded: 2, activeHours: 1,
+      weekEnding: "19 Jan 2025", daysIncluded: 2, activeHours: 1,
       topTools: [{ name: "Editor", value: 75 }, { name: "Terminal", value: 25 }],
     });
     await writeFile(path, "malformed");

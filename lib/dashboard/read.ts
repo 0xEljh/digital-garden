@@ -60,6 +60,9 @@ export async function readDashboardPreview(dir: string) {
     }
   }
   return {
+    weekEnding: new Date(report.through - dayMs).toLocaleDateString("en-GB", {
+      day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+    }),
     daysIncluded: window.length,
     activeHours: window.reduce((sum, d) => sum + d.total, 0) / 3600,
     topTools: [...tools].sort((a, b) => b[1] - a[1]).slice(0, 4)
