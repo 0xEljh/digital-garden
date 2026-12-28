@@ -176,6 +176,7 @@ export function ModelStory({ current, series, pinned, pin }: {
     highlight(null);
   }
   function step(direction: 1 | -1) {
+    inspect(null);
     if (pinned === null) pin(direction === 1 ? 0 : series.length - 1);
     else pin((pinned + direction + series.length) % series.length);
   }

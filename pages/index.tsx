@@ -174,6 +174,7 @@ const ExpeditionLog = ({ posts }: { posts: PostMetaData[] }) => {
                 <HStack fontSize="xs" color="text.meta" gap={2} flexWrap="wrap">
                   <Text>
                     {new Date(post.date).toLocaleDateString("en-US", {
+                      timeZone: "UTC",
                       year: "numeric",
                       month: "short",
                       day: "numeric",

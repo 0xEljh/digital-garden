@@ -1,5 +1,18 @@
 import { expect, test } from "@playwright/test";
 
+test("keyboard week selection takes precedence over a stationary pointer", async ({ page }) => {
+  await page.goto("/dashboard?weeks=4");
+  const next = page.getByRole("button", { name: "Next week" });
+  const chart = page.getByRole("slider");
+  await next.focus();
+  await chart.hover({ position: { x: 2, y: 50 } });
+  await expect(chart).toHaveAttribute("aria-valuetext", "23 Nov–29 Nov");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: /^Showing 30 Nov–6 Dec/ })).toBeVisible();
+  await expect(chart).toHaveAttribute("aria-valuetext", "30 Nov–6 Dec");
+});
+
 test("both sides of a selected handoff count just the selected tasks", async ({ page }) => {
   await page.goto("/dashboard?weeks=1");
   await expect(page.getByText(/Sample data/)).toBeVisible();
