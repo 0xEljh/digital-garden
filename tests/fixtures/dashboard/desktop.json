@@ -1,4 +1,7 @@
 {
+  "version": 1,
+  "timezone": "UTC",
+  "through": "2026-12-21",
   "daily": [
     {"period":{"start_date":"2026-09-28"},"summary":{"dev_time":{"seconds":7740},"planning_time":{"seconds":4165},"ai_chat_time":{"seconds":1397},"total_active_time":{"seconds":15093}}},
     {"period":{"start_date":"2026-09-29"},"summary":{"dev_time":{"seconds":7740},"planning_time":{"seconds":4166},"ai_chat_time":{"seconds":1397},"total_active_time":{"seconds":15095}}},

@@ -1,11 +1,8 @@
 import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import type { Model } from "@/lib/dashboard/agents";
+import { models as stack, type Model } from "@/lib/dashboard/agents";
 import type { Summary } from "@/lib/dashboard/report";
 import { average, Mark, marks, percent, time, usd } from "./display";
 import styles from "./recap.module.css";
-
-// Keep the same stacking order even as the weekly rankings change.
-const stack: Model[] = ["Claude Opus 5.5", "Gemini 4 Neon", "GPT-6.1 Sol", "GPT-6.3 Astra"];
 
 function bands(series: Summary[]) {
   const offsets = series.map(() => 0);
@@ -132,6 +129,7 @@ export function ModelStory({ current, series, pinned, pin }: {
   const [hovered, highlight] = useState<Model | null>(null);
   const active = preview ?? pinned;
   const detail = active === null ? current : series[active];
+  const measured = detail.seconds === null ? "—" : time(detail.seconds);
   const label = active === null && series.length > 1 ? `All ${series.length} weeks` : detail.range;
   const trace = hovered ?? model;
   const trend = series.length > 1 && current.models.length > 0;
@@ -159,7 +157,6 @@ export function ModelStory({ current, series, pinned, pin }: {
       <span className={styles.hidden} id="slider-help">Use the arrow keys to compare weeks. Escape restores the period totals.</span>
       <Trend {...{ series, active, trace, inspect, pin }} />
     </>}
-    {!current.models.length && <p className={styles.note}>No active agent time recorded.</p>}
     <div className={styles.inspector}>
       <div className={`${styles.columns} ${styles.totals}`}>
         <div className={styles.controls}>
@@ -172,13 +169,14 @@ export function ModelStory({ current, series, pinned, pin }: {
           {series.length > 1 && <button type="button" aria-label="Next week" onClick={() => step(1)}
             disabled={comparing && pinned === 1}>→</button>}
         </div>
-        <span><small>Agent time</small>{time(detail.seconds)}</span>
+        <span><small>Agent time</small>{measured}</span>
         <span><small>Avg / run</small>{average(detail.averageSeconds)}</span>
         <span><small>API estimate</small>{usd(detail.apiMicros)}</span>
       </div>
       <span className={styles.hidden} role="status">
-        {label}: {time(detail.seconds)} of agent work, {average(detail.averageSeconds)} per run, {usd(detail.apiMicros)} API estimate.
+        {label}: {detail.available ? `${measured} of agent work, ${average(detail.averageSeconds)} per run, ${usd(detail.apiMicros)} API estimate.` : "Agent time unavailable."}
       </span>
+      {detail.available && current.models.length > 0 && <>
       <div className={`${styles.columns} ${styles.key}`} aria-hidden="true">
         <span>Model</span><span>Share</span><span>Time</span><span>API est.</span>
       </div>
@@ -201,10 +199,16 @@ export function ModelStory({ current, series, pinned, pin }: {
           <span>{usd(m.apiMicros)}</span>
         </button>;
       })}
+      </>}
     </div>
     <div className={styles.notes}>
-      <span>Active work only. Parallel agents count separately.</span>
-      <span>Estimated at API pricing · not actual spend{detail.apiMicros === null && " · — unavailable"}</span>
+      <span>{!detail.reportedWeeks ? "No agent report for this week." : <>
+        {!detail.available && "Agent time unavailable. "}
+        Measured {detail.measuredRuns.toLocaleString("en-US")} of {detail.completedRuns.toLocaleString("en-US")} completed runs.
+        {detail.reportedWeeks < detail.expectedWeeks && ` Reports for ${detail.reportedWeeks} of ${detail.expectedWeeks} weeks.`}
+      </>}</span>
+      <span>Timed work only. Parallel runs count separately.</span>
+      <span>{detail.apiMicros === null ? "— API estimate unavailable" : "Estimated API cost · not actual spend"}</span>
     </div>
   </section>;
 }

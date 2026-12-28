@@ -5,12 +5,13 @@ import { Handoffs } from "./handoffs";
 import { ModelStory } from "./model-story";
 import styles from "./recap.module.css";
 
-function Ranking({ title, rows }: { title: string; rows: Summary["skills"] }) {
+function Ranking({ title, rows }: { title: string; rows: Summary["commands"] }) {
   return <div className={styles.ranking}>
     <h2>{title}</h2>
-    {rows.length === 0 && <p className={styles.note}>No recorded uses.</p>}
+    {!rows && <p className={styles.note}>Usage unavailable.</p>}
+    {rows?.length === 0 && <p className={styles.note}>No recorded uses.</p>}
     <ol>
-      {rows.map(({ name, count }) => <li key={name}>
+      {rows?.map(({ name, count }) => <li key={name}>
         <span>{name}</span>
         <span className={styles.meter}><i style={{ width: `${100 * count / rows[0].count}%` }} /></span>
         <span>{count}</span>
@@ -37,7 +38,7 @@ function Desktop({ activity, weeks }: { activity: Summary["activity"]; weeks: nu
         </div>)}
       </dl>
       <p className={styles.note}>
-        {activity.days < 7 * weeks && `Partial coverage: ${activity.days} of ${7 * weeks} days. `}
+        Recorded on {activity.days} of {7 * weeks} days. Uploads can miss activity.{" "}
         Design includes {time(activity.chatSeconds)} of AI chat. Desktop and agent time can overlap.
       </p>
     </> : <p className={styles.note}>No ActivityWatch report for this period.</p>}
@@ -58,14 +59,16 @@ export function Recap({ data }: { data: Report }) {
     {pinned !== initial && <button type="button" className={styles.reset + " " + styles.scope} onClick={() => pin(initial)}>
       Showing {summary.range} · Reset to {current.range} ×
     </button>}
-    <Handoffs key={summary.range} summary={summary} />
-    <section className={styles.chapter}>
-      <div className={styles.pair}>
-        <Ranking title="skill calls" rows={summary.skills} />
-        <Ranking title="slash commands" rows={summary.commands} />
-      </div>
-      <p className={styles.note}>A command can invoke a skill. Each list counts its own uses.</p>
-    </section>
+    {summary.available && <>
+      <Handoffs key={summary.range} summary={summary} />
+      <section className={styles.chapter}>
+        <div className={styles.pair}>
+          <Ranking title="skill calls" rows={summary.skills} />
+          <Ranking title="slash commands" rows={summary.commands} />
+        </div>
+        <p className={styles.note}>Only public labels from measured runs appear here. A command can invoke a skill.</p>
+      </section>
+    </>}
     <Desktop activity={summary.activity} weeks={pinned === null ? data.period : 1} />
   </>;
 }

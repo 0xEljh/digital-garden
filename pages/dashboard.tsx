@@ -18,7 +18,7 @@ export default function Dashboard({ data, sample }: DashboardProps) {
       <header className={styles.head}>
         <div>
           <h1>time accounting</h1>
-          {data && <p>{data.range}{sample && " · Sample data"}</p>}
+          {data && <p>{data.range} UTC{sample && " · Sample data"}</p>}
         </div>
         {data && (
           <nav aria-label="Reporting period">

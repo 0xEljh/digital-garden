@@ -1,11 +1,32 @@
 import type { Model } from "@/lib/dashboard/agents";
 import styles from "./recap.module.css";
 
-export const marks: Record<Model, { label: string; ink: string; path: string }> = {
-  "Claude Opus 5.5": { label: "Opus", ink: "var(--opus)", path: "M8 1a7 7 0 1 1 0 14A7 7 0 1 1 8 1" },
-  "GPT-6.3 Astra": { label: "Astra", ink: "var(--astra)", path: "M8 0 10.5 5.5 16 8 10.5 10.5 8 16 5.5 10.5 0 8 5.5 5.5Z" },
-  "Gemini 4 Neon": { label: "Neon", ink: "var(--neon)", path: "M2 2h12v12H2Z" },
-  "GPT-6.1 Sol": { label: "Sol", ink: "var(--sol)", path: "M8 0 16 15H0Z" },
+const circle = "M8 1a7 7 0 1 1 0 14A7 7 0 1 1 8 1";
+const star = "M8 0 10.5 5.5 16 8 10.5 10.5 8 16 5.5 10.5 0 8 5.5 5.5Z";
+const triangle = "M8 0 16 15H0Z";
+const diamond = "M8 0 16 8 8 16 0 8Z";
+const square = "M2 2h12v12H2Z";
+const mark = (label: string, ink: string, path: string) => ({ label, ink, path });
+
+export const marks: Record<Model, ReturnType<typeof mark>> = {
+  "Claude Opus 5.5": mark("Opus 5.5", "var(--opus)", circle),
+  "Claude Opus 5.6": mark("Opus 5.6", "#69c7cc", circle),
+  "Claude Fable 5.1": mark("Fable 5.1", "#d5a4bf", diamond),
+  "Claude Fable 5.2": mark("Fable 5.2", "#d89a77", diamond),
+  "GPT-6 Astra": mark("Astra 6", "#b2b4cf", star),
+  "GPT-6.2 Astra": mark("Astra 6.2", "#e5c07b", star),
+  "GPT-6.3 Astra": mark("Astra 6.3", "var(--astra)", star),
+  "Gemini 4 Neon": mark("Neon", "var(--neon)", square),
+  "GPT-6 Sol": mark("Sol 6", "#a1bcb3", triangle),
+  "GPT-6.1 Sol": mark("Sol 6.1", "var(--sol)", triangle),
+  "GPT-6.2 Sol": mark("Sol 6.2", "#8cb4ea", triangle),
+  "GPT-6 Luna": mark("Luna", "#d38baf", circle),
+  "DeepSeek V4.1 Flash": mark("DS 4.1 F", "#83c5ad", square),
+  "Muse Spark 1.3 Contributor": mark("Spark", "#c5b7df", diamond),
+  "Kimi K3": mark("Kimi K3", "#a8c779", diamond),
+  "GLM 5.3": mark("GLM 5.3", "#b19cde", square),
+  "GLM 5.3 Flash": mark("GLM 5.3 F", "#90c2d4", square),
+  "GLM 5.4": mark("GLM 5.4", "#cfae86", square),
 };
 
 export function time(seconds: number) {

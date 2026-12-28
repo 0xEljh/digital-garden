@@ -1,5 +1,10 @@
 // Only reviewed, public names can reach the chart, rankings or page props.
-export const models = ["Claude Opus 5.5", "GPT-6.3 Astra", "Gemini 4 Neon", "GPT-6.1 Sol"] as const;
+export const models = [
+  "Claude Opus 5.5", "Claude Opus 5.6", "Claude Fable 5.1", "Claude Fable 5.2",
+  "Gemini 4 Neon", "DeepSeek V4.1 Flash", "Kimi K3", "Muse Spark 1.3 Contributor",
+  "GLM 5.3", "GLM 5.3 Flash", "GLM 5.4", "GPT-6 Luna",
+  "GPT-6 Sol", "GPT-6.1 Sol", "GPT-6.2 Sol", "GPT-6 Astra", "GPT-6.2 Astra", "GPT-6.3 Astra",
+] as const;
 export type Model = typeof models[number];
 const skills = ["design-docs", "research", "design-review", "browser-qa", "technical-writing", "find-docs"];
 const commands = ["/design", "/design-review", "/address-feedback", "/pr-update", "/deepen", "/reframe"];
@@ -8,11 +13,12 @@ type Usage = { seconds: number; runs: number; apiMicros: number | null };
 export type Handoff = { from: Model; to: Model; count: number };
 export type Week = {
   start: string;
+  completedRuns: number;
   models: Partial<Record<Model, Usage>>;
   handoffs: Handoff[];
   unresolved: number;
   skills: Record<string, number>;
-  commands: Record<string, number>;
+  commands: Record<string, number> | null;
 };
 
 export const dayMs = 86_400_000;
@@ -70,7 +76,7 @@ export function parseWeeks(input: unknown, format: "public" | "normalized" = "pu
   }
   let nextStart: number | undefined;
   return weeks.map(raw => {
-    const row = fields(raw, ["start", "models", "handoffs", "unresolved", "skills", "commands"]);
+    const row = fields(raw, ["start", "completedRuns", "models", "handoffs", "unresolved", "skills", "commands"]);
     const start = dateMs(row.start);
     if (new Date(start).getUTCDay() !== 1 || (nextStart !== undefined && start !== nextStart) ||
         start + 7 * dayMs > Date.now()) throw Error("Expected consecutive, completed Monday–Sunday weeks");
@@ -101,11 +107,12 @@ export function parseWeeks(input: unknown, format: "public" | "normalized" = "pu
       }
       handoffs.push({ from, to, count: integer(pair.count, 1) });
     }
+    const measured = Object.values(usage).reduce((n, model) => n + model.runs, 0);
     return {
-      start: String(row.start), models: usage, handoffs,
+      start: String(row.start), completedRuns: integer(row.completedRuns, measured), models: usage, handoffs,
       unresolved: integer(row.unresolved),
       skills: counts(row.skills, skills),
-      commands: counts(row.commands, commands),
+      commands: row.commands === null ? null : counts(row.commands, commands),
     };
   });
 }

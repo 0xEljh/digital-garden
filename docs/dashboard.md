@@ -30,7 +30,8 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
    {
      "version": 1,
      "weeks": [{
-       "start": "2025-01-06",
+        "start": "2025-01-06",
+        "completedRuns": 3,
        "models": {
          "Claude Opus 5.5": {
            "seconds": 720, "runs": 2,
@@ -54,18 +55,24 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
    first. Assign each completed run to the week it ended. Merge overlapping
    active intervals within each run. Exclude idle time and waits for approval
    or other agents. Sum active seconds across runs, including parallel work.
-   Omit unused models. For a known idle week use empty objects for `models`,
+   Set `completedRuns` to the number of completed runs **before** excluding
+   unrecognized models or runs without reliable timings. Report only measured
+   runs in `models`. If none qualify, the dashboard shows unavailable time.
+   For a known idle week use `completedRuns: 0`, empty objects for `models`,
    `skills`, and `commands`, an empty `handoffs` array, and `unresolved: 0`.
 3. Use four disjoint token counts and matching USD prices per million tokens,
    in this order: fresh input, cache reads, cache writes, output. Use zero
    for a known unused bucket. If you lack usage or prices, set both fields
-   to `null`. The page marks the affected estimates with a dash.
+   to `null`. Do the same if pricing tiers or cache write durations vary and
+   four rates cannot represent the week. The page marks missing estimates
+   with a dash and withholds period costs when coverage is incomplete.
 4. Count each confirmed cross-model task once in its sender–executor pair.
    Both models must appear in that week. Put unlinked tasks in `unresolved`.
-   Count skill calls and slash commands independently. Use only public names
+   Count skill calls and slash commands independently. Use `commands: null`
+   when the source does not record command invocations. Use only public names
    from `lib/dashboard/agents.ts`. Unknown labels and extra fields fail
-   validation. To add a model, also give it a mark and stacking position in
-   `components/dashboard/display.tsx` and `components/dashboard/model-story.tsx`.
+   validation. Keep model versions separate. The model list controls the
+   stacking order; add a matching mark in `components/dashboard/display.tsx`.
 5. From the repository root, run `bun scripts/import-dashboard.ts normalized.json`.
    A successful import replaces `data/dashboard.json` with the validated
    weeks. Each model now contains `seconds`, `runs`, and `apiMicros` (estimated
@@ -75,18 +82,29 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
 
 ## Include ActivityWatch time
 
-Use the site's existing public ActivityWatch export in `data/aw_analytics.json`
-or `data/YYMMDD_aw_analytics.json`. The newest dated filename takes priority.
-Provide one entry per reported date in `daily`. Use `period.start_date`
-(`YYYY-MM-DD`) and the `seconds` field of each `summary` item: `dev_time`,
-`planning_time`, `ai_chat_time`, and `total_active_time`.
+On the machine that receives the raw watcher exports, run this from the garden
+root with Python 3.11 or later. Point `--scripts-dir` at the directory containing
+the host's `aw_common.py`, `aw_analytics_export.py` and `aw-data/`:
 
-Count desktop time once across devices. Include AI chat in planning (Design).
-The remaining active time after Dev and Design appears as Other active.
-The page matches report dates to the selected weeks and flags partial coverage.
-Without an agent report, it uses the week of the latest desktop report.
+```sh
+python3 scripts/export-desktop.py --scripts-dir "$HOME/dotfiles/scripts"
+```
 
-The home page's status preview uses the most recent seven days at build
-time. If you supply `dev_tools_breakdown` on each day, its top four tool
-names and percentages appear there. Supply only public tool names and
-`seconds` in this optional list. `/dashboard` uses only the durations above.
+The command replaces `data/desktop.json` atomically. It exports the 12 weeks
+before the current UTC Monday. To replay a period, pass `--through YYYY-MM-DD`
+with the Monday **after** the last week. The report contains `version: 1`,
+`timezone: "UTC"`, `through` and `daily`. Each day includes `period.start_date`
+and seconds for `dev_time`, `planning_time`, `ai_chat_time` and `total_active_time`.
+The reader ignores older analytics files because they can include phones and
+use a different time zone.
+
+Time counts when a foreground window and a non-away interval overlap on the
+same desktop. Simultaneous desktops count once. Design includes AI chat.
+Conflicting Dev and Design intervals count as Other active. Missing days stay
+missing, and even observed days can be incomplete. The dashboard aligns both
+reports by UTC date and identifies gaps in the selected period.
+
+Rebuild the home page to refresh its status preview after an export. It uses
+the last completed desktop week. Optional `dev_tools_breakdown` entries on
+each day can supply `name` and `seconds` for Editor, Terminal, Browser or IDE.
+The exporter omits this list. `/dashboard` reads durations on each request.

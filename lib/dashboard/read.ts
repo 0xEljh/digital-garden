@@ -1,4 +1,4 @@
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { dateMs, dayMs, parseWeeks } from "./agents";
 import { report } from "./report";
@@ -15,16 +15,20 @@ function seconds(value: unknown) {
 }
 
 async function readActivity(dir: string) {
-  const files = await readdir(dir);
-  const latest = files.filter(file => /^\d{6}_aw_analytics\.json$/.test(file)).sort().at(-1);
-  const raw = await readJson(join(dir, latest ?? "aw_analytics.json"));
-  if (!raw || typeof raw !== "object" || !("daily" in raw) || !Array.isArray(raw.daily)) {
-    throw Error("Missing daily reports");
+  // Legacy dated analytics add phone time and group by local date.
+  const raw = await readJson(join(dir, "desktop.json"));
+  if (!raw || typeof raw !== "object" || !("version" in raw) || raw.version !== 1 ||
+      !("timezone" in raw) || raw.timezone !== "UTC" || !("through" in raw) ||
+      !("daily" in raw) || !Array.isArray(raw.daily)) {
+    throw Error("Expected a UTC desktop report");
   }
+  const through = dateMs(raw.through);
+  if (through > Date.now() || new Date(through).getUTCDay() !== 1) throw Error("Invalid desktop week");
   const seen = new Set<number>();
-  return raw.daily.map(({ period, summary, dev_tools_breakdown }) => {
+  const days = raw.daily.map(({ period, summary, dev_tools_breakdown }) => {
     const start = dateMs(period.start_date);
-    if (start > Date.now() || seen.has(start) || (period.type !== undefined && period.type !== "daily")) {
+    if (start >= through || start < through - 84 * dayMs || seen.has(start) ||
+        (period.type !== undefined && period.type !== "daily")) {
       throw Error("Invalid or duplicate desktop date");
     }
     seen.add(start);
@@ -35,22 +39,21 @@ async function readActivity(dir: string) {
     if (chat > design || dev + design > total + 1) throw Error("Invalid desktop totals");
     return { start, dev, design, chat, total, tools: dev_tools_breakdown as unknown };
   });
+  return { through, days };
 }
 
-// The existing home preview has a rolling seven-day window. Keep the report
-// itself on the server, including the daily and AI application breakdowns.
 export async function readDashboardPreview(dir: string) {
-  const days = await readActivity(dir).catch(() => []);
-  if (!days.length) return null;
-  const last = days.reduce((latest, d) => Math.max(latest, d.start), -Infinity);
-  const window = days.filter(d => d.start > last - 7 * dayMs);
+  const report = await readActivity(dir).catch(() => null);
+  if (!report) return null;
+  const window = report.days.filter(d => d.start >= report.through - 7 * dayMs);
+  if (!window.length) return null;
   const tools = new Map<string, number>();
   let total = 0;
   for (const { tools: entries } of window) {
     if (!Array.isArray(entries)) continue;
     for (const item of entries) {
       const name = item?.name;
-      if (typeof name !== "string" || !/^[\p{L}\p{N} ._#+-]{1,48}$/u.test(name) ||
+      if (!["Editor", "Terminal", "Browser", "IDE"].includes(name) ||
           !Number.isFinite(item.seconds) || item.seconds <= 0 || item.seconds > 86400) continue;
       tools.set(name, (tools.get(name) ?? 0) + item.seconds);
       total += item.seconds;
@@ -69,7 +72,7 @@ export type DashboardPreviewData = Awaited<ReturnType<typeof readDashboardPrevie
 export async function readDashboard(dir: string, requested?: string | string[]) {
   const [weeks, activity] = await Promise.all([
     readJson(join(dir, "dashboard.json")).then(input => parseWeeks(input)).catch(() => []),
-    readActivity(dir).catch(() => []),
+    readActivity(dir).catch(() => null),
   ]);
-  return report(weeks, activity, requested);
+  return report(weeks, activity?.days ?? [], requested, activity?.through);
 }

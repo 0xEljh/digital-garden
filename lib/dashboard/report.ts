@@ -27,7 +27,7 @@ function summarize(weeks: Week[], activity: Activity[], names: Model[], start: n
   const ranked = (key: "skills" | "commands") => {
     const counts = new Map<string, number>();
     for (const week of weeks) {
-      for (const [name, count] of Object.entries(week[key])) {
+      for (const [name, count] of Object.entries(week[key] ?? {})) {
         if (count) counts.set(name, (counts.get(name) ?? 0) + count);
       }
     }
@@ -43,22 +43,30 @@ function summarize(weeks: Week[], activity: Activity[], names: Model[], start: n
   handoffs.sort((a, b) => b.count - a.count);
   const all = weeks.flatMap(w => Object.values(w.models));
   const seconds = sum(all.map(m => m.seconds));
+  const measuredRuns = sum(all.map(m => m.runs));
+  const completedRuns = sum(weeks.map(w => w.completedRuns));
+  const expectedWeeks = (end - start) / weekMs;
+  const complete = weeks.length === expectedWeeks && measuredRuns === completedRuns;
+  const available = complete || measuredRuns > 0;
   return {
     start: date(start), range: `${date(start)}–${date(end - dayMs)}`,
-    seconds, averageSeconds: mean(seconds, sum(all.map(m => m.runs))), apiMicros: cost(all.map(m => m.apiMicros)),
+    available, measuredRuns, completedRuns, reportedWeeks: weeks.length, expectedWeeks,
+    seconds: available ? seconds : null, averageSeconds: mean(seconds, measuredRuns),
+    apiMicros: complete ? cost(all.map(m => m.apiMicros)) : null,
     models: names.map(name => {
       const rows = weeks.flatMap(w => w.models[name] ?? []);
       const work = sum(rows.map(m => m.seconds));
       return {
         name, seconds: work, share: seconds ? work / seconds : 0,
-        apiMicros: cost(rows.map(m => m.apiMicros)),
+        apiMicros: complete ? cost(rows.map(m => m.apiMicros)) : null,
         averageSeconds: mean(work, sum(rows.map(m => m.runs))),
         delegated: sum(handoffs.filter(h => h.from === name).map(h => h.count)),
         executed: sum(handoffs.filter(h => h.to === name).map(h => h.count)),
       };
     }),
     handoffs, handoffCount: sum(handoffs.map(h => h.count)), unresolved: sum(weeks.map(w => w.unresolved)),
-    skills: ranked("skills"), commands: ranked("commands"),
+    skills: ranked("skills"),
+    commands: !available || weeks.some(w => w.commands === null) ? null : ranked("commands"),
     activity: desktop(activity.filter(day => day.start >= start && day.start < end)),
   };
 }
@@ -66,29 +74,30 @@ function summarize(weeks: Week[], activity: Activity[], names: Model[], start: n
 export type Summary = ReturnType<typeof summarize>;
 export type Report = NonNullable<ReturnType<typeof report>>;
 
-export function report(weeks: Week[], activity: Activity[], requested?: string | string[]) {
+export function report(weeks: Week[], activity: Activity[], requested?: string | string[], desktopEnd?: number) {
   if (!weeks.length && !activity.length) return null;
-  // When there is no agent export, keep the desktop report independently usable.
-  const last = weeks.length
-    ? dateMs(weeks.at(-1)!.start)
-    : activity.reduce((max, d) => Math.max(max, d.start), -Infinity);
+  const byDate = new Map(weeks.map(w => [dateMs(w.start), w]));
+  const dates = [...byDate.keys(), ...activity.map(d => d.start)];
+  const last = Math.max(...dates);
   const monday = last - ((new Date(last).getUTCDay() + 6) % 7) * dayMs;
-  const end = monday + weekMs;
-  const earliest = activity.reduce((min, d) => Math.min(min, d.start), last);
-  const count = weeks.length || Math.ceil((end - earliest) / weekMs);
+  const end = Math.max(monday + weekMs, activity.length && desktopEnd ? desktopEnd : -Infinity);
+  const count = Math.ceil((end - Math.min(...dates)) / weekMs);
   const periods = [1, 4, 12].filter(p => count >= p);
   const period = periods.find(p => requested === String(p)) ?? (count >= 4 ? 4 : 1);
   const start = end - period * weekMs;
   const through = end - dayMs;
   const crossYear = new Date(start).getUTCFullYear() !== new Date(through).getUTCFullYear();
-  const selected = weeks.slice(-Math.max(2, period));
+  // Align by calendar, never by array index: the reports can start or end weeks apart.
+  const first = period === 1 && count > 1 ? start - weekMs : start;
+  const selected = weeks.filter(w => dateMs(w.start) >= first);
   const names = models.filter(name => selected.some(w => w.models[name]));
   return {
     periods, period, range: `${date(start, crossYear)}–${date(through, true)}`,
-    current: summarize(weeks.slice(-period), activity, names, start, end),
-    series: selected.map(week => {
-      const first = dateMs(week.start);
-      return summarize([week], activity, names, first, first + weekMs);
+    current: summarize(selected.filter(w => dateMs(w.start) >= start), activity, names, start, end),
+    series: Array.from({ length: selected.length ? (end - first) / weekMs : 0 }, (_, i) => {
+      const day = first + i * weekMs;
+      const week = byDate.get(day);
+      return summarize(week ? [week] : [], activity, names, day, day + weekMs);
     }),
   };
 }

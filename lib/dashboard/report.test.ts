@@ -11,6 +11,7 @@ const sol = "GPT-6.1 Sol";
 const usage = { seconds: 30, runs: 1, apiMicros: 4500 };
 const week = {
   start: "2024-12-30",
+  completedRuns: 3,
   models: { [opus]: usage, [sol]: { ...usage, seconds: 90, runs: 2 } },
   handoffs: [{ from: opus, to: sol, count: 2 }],
   unresolved: 1,
@@ -22,7 +23,7 @@ const weeks = [
   { ...week, start: "2025-01-06" },
   { ...week, start: "2025-01-13" },
   {
-    ...week, start: "2025-01-20", models: { [sol]: { ...usage, seconds: 240 } },
+    ...week, start: "2025-01-20", completedRuns: 1, models: { [sol]: { ...usage, seconds: 240 } },
     skills: { "design-review": 12 }, handoffs: [],
   },
 ];
@@ -47,11 +48,41 @@ describe("weekly public recap", () => {
   });
 
   test("one week keeps the comparison out of totals and handles an idle week", () => {
-    const idle = { ...week, start: "2025-01-06", models: {}, handoffs: [], skills: {}, commands: {} };
+    const idle = { ...week, start: "2025-01-06", completedRuns: 0, unresolved: 0, models: {}, handoffs: [], skills: {}, commands: {} };
     const data = report(parseWeeks({ version: 1, weeks: [week, idle] }), [], "1")!;
     expect(data.series.map(s => s.seconds)).toEqual([120, 0]);
     expect(data.current).toMatchObject({ seconds: 0, averageSeconds: null, handoffCount: 0 });
     expect(data.current.models.every(m => m.share === 0)).toBe(true);
+    expect(data.current.apiMicros).toBe(0);
+  });
+
+  test("unsupported runs and absent command telemetry never imply zero activity or spend", () => {
+    const gap = { ...week, start: "2025-01-06", completedRuns: 308, unresolved: 0,
+      models: {}, handoffs: [], skills: {}, commands: null };
+    const input = parseWeeks({ version: 1, weeks: [week, gap, ...weeks.slice(2)] });
+    const data = report(input, [], "4")!;
+    expect(data.series[1]).toMatchObject({
+      available: false, completedRuns: 308, seconds: null, apiMicros: null, commands: null,
+    });
+    expect(data.current).toMatchObject({
+      available: true, measuredRuns: 7, completedRuns: 315, seconds: 480, apiMicros: null, commands: null,
+    });
+    expect(data.current.models.every(m => m.apiMicros === null)).toBe(true);
+  });
+
+  test("the calendar spans both reports without shifting older measurements into newer weeks", () => {
+    const agent = parseWeeks({ version: 1, weeks });
+    const days = ["2024-11-18", "2025-02-09"].map(date => ({
+      start: Date.parse(date), total: 300, dev: 120, design: 60, chat: 30,
+    }));
+    const data = report(agent, days, "12")!;
+    expect(data.period).toBe(12);
+    expect(data.range).toBe("18 Nov 2024–9 Feb 2025");
+    expect(data.series).toHaveLength(12);
+    expect(data.series.map(w => w.seconds)).toEqual([null, null, null, null, null, null, 120, 120, 120, 240, null, null]);
+    expect(data.current).toMatchObject({ reportedWeeks: 4, seconds: 600, apiMicros: null });
+    expect(data.current.activity?.seconds).toBe(600);
+    expect(report(agent, days, "1")?.current.seconds).toBeNull();
   });
 
   test("prices disjoint token buckets before rounding; missing pricing remains unknown", () => {
@@ -77,7 +108,7 @@ describe("weekly public recap", () => {
       { models: { [opus]: { ...usage, seconds: -1 } } },
       { models: { [opus]: { ...usage, runs: 0 } } },
       { models: { [opus]: { ...usage, apiMicros: Infinity } } },
-      { models: { unknown: usage } },
+      { models: { unknown: usage } }, { completedRuns: 2 }, { completedRuns: undefined },
       { handoffs: [{ from: opus, to: opus, count: 1 }] },
       { handoffs: [{ from: opus, to: "unknown", count: 1 }] },
       { handoffs: [...week.handoffs, ...week.handoffs] },
@@ -100,9 +131,12 @@ test("the reader projects only matching ActivityWatch summaries and each input f
       },
       top_apps: [{ name: "private" }],
     });
-    const aw = join(dir, "250126_aw_analytics.json");
+    const aw = join(dir, "desktop.json");
+    const header = { version: 1, timezone: "UTC", through: "2025-01-27" };
     const agents = join(dir, "dashboard.json");
-    await writeFile(aw, JSON.stringify({ daily: [day("2025-01-19"), day("2025-01-20"), day("2025-01-26")] }));
+    await writeFile(join(dir, "250127_aw_analytics.json"), JSON.stringify({ daily: [day("2025-01-26")] }));
+    expect(await readDashboard(dir, "1")).toBeNull();
+    await writeFile(aw, JSON.stringify({ ...header, daily: [day("2025-01-19"), day("2025-01-20"), day("2025-01-26")] }));
     await writeFile(agents, "malformed");
     const desktop = await readDashboard(dir, "1");
     expect(desktop?.current.activity?.seconds).toBe(600);
@@ -112,14 +146,19 @@ test("the reader projects only matching ActivityWatch summaries and each input f
     await writeFile(agents, JSON.stringify({ version: 1, weeks }));
     const joined = await readDashboard(dir, "1");
     expect(joined?.series.map(s => s.activity?.seconds)).toEqual([300, 600]);
-    await writeFile(aw, JSON.stringify({ daily: [day("2025-01-20"), day("2025-01-20")] }));
-    expect((await readDashboard(dir, "1"))?.current).toMatchObject({ seconds: 240, activity: null });
+    for (const invalid of [
+      { daily: [day("2025-01-20"), day("2025-01-20")] }, { timezone: "Asia/Singapore" },
+      { through: "2025-01-25" }, { through: "2099-01-05" }, { daily: [day("2025-01-27")] },
+    ]) {
+      await writeFile(aw, JSON.stringify({ ...header, daily: [day("2025-01-20")], ...invalid }));
+      expect((await readDashboard(dir, "1"))?.current).toMatchObject({ seconds: 240, activity: null });
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("the dashboard preview keeps the rolling seven-day window and sends only the displayed values", async () => {
+test("home uses the last completed desktop week, even with missing days", async () => {
   const dir = await mkdtemp(join(tmpdir(), "dashboard-preview-"));
   try {
     const day = (start_date: string, seconds: number) => ({
@@ -130,14 +169,16 @@ test("the dashboard preview keeps the rolling seven-day window and sends only th
       },
       ai_chats_breakdown: [{ name: "private", seconds: 45 }],
     });
-    const path = join(dir, "aw_analytics.json");
+    const path = join(dir, "desktop.json");
+    const header = { version: 1, timezone: "UTC", through: "2025-01-20" };
     const minimal = day("2025-01-14", 1800);
-    await writeFile(path, JSON.stringify({ daily: [minimal] }));
+    await writeFile(path, JSON.stringify({ ...header, daily: [minimal] }));
     expect(await readDashboardPreview(dir)).toEqual({ daysIncluded: 1, activeHours: 0.5, topTools: [] });
     await writeFile(path, JSON.stringify({
-      daily: [day("2025-01-07", 3600), minimal, {
-        ...day("2025-01-08", 1800),
-        dev_tools_breakdown: [{ name: "Editor", seconds: 90 }, { name: "Terminal", seconds: 30 }],
+      ...header, daily: [day("2025-01-12", 3600), minimal, {
+        ...day("2025-01-13", 1800),
+        dev_tools_breakdown: [{ name: "Editor", seconds: 90 }, { name: "Terminal", seconds: 30 },
+          { name: "Private project", seconds: 500 }],
       }],
     }));
     expect(await readDashboardPreview(dir)).toEqual({
