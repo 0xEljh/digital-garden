@@ -1,0 +1,443 @@
+.index,
+.waypoint {
+  --obs-light: color-mix(in srgb, var(--chakra-colors-spike) 83%, var(--chakra-colors-text-body));
+  --obs-line: color-mix(in srgb, var(--chakra-colors-accent-emphasized) 35%, var(--chakra-colors-edge-muted));
+  --obs-sky: color-mix(in srgb, var(--chakra-colors-accent-subtle) 42%, var(--chakra-colors-surface-page));
+  --obs-label: 40 .875rem/1.4 var(--chakra-fonts-mono);
+  overflow-wrap: anywhere;
+}
+
+.index {
+  max-width: 75rem;
+  padding-block: clamp(1rem, 3vw, 2.25rem);
+  container-type: inline-size;
+}
+
+.head,
+.topics,
+.waypoint,
+.waypoint > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.head h1 {
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  line-height: 1.25;
+}
+
+.topics a,
+.waypoint a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font: var(--obs-label);
+  color: var(--chakra-colors-accent-emphasized);
+}
+
+.topics {
+  margin-block: .5rem 1.25rem;
+  border-bottom: 1px solid var(--chakra-colors-edge-default);
+  justify-content: start;
+  column-gap: clamp(.75rem, 3.2cqi, 2rem);
+}
+
+.topics a {
+  position: relative;
+  color: var(--chakra-colors-text-muted);
+  justify-content: center;
+  min-width: 2.75rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+}
+.topics a[aria-current] {
+  color: var(--obs-light);
+  border-color: currentColor;
+}
+.topics a:is(:hover, :focus-visible) { color: var(--chakra-colors-text-body); }
+
+/* The sight, stars, and leader lines share the plate's 480-unit coordinate space. */
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+.finder {
+  position: relative;
+  width: min(100%, 19rem);
+  aspect-ratio: 1;
+  justify-self: center;
+  user-select: none;
+}
+.plate,
+.sights {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.dial { color: var(--obs-line); }
+.links,
+.leaders {
+  fill: none;
+  stroke: var(--chakra-colors-accent-emphasized);
+  stroke-width: 1.8;
+}
+.links .lit { stroke: var(--obs-light); }
+.pulse {
+  stroke: var(--chakra-colors-text-body);
+  stroke-width: 3;
+  stroke-dasharray: .12 1;
+  opacity: 0;
+}
+.leaders {
+  display: none;
+  stroke: var(--obs-line);
+  stroke-dasharray: 3 4;
+  stroke-width: 1.5;
+}
+.leaders .lit {
+  stroke: var(--obs-light);
+  stroke-dasharray: none;
+}
+.sights {
+  overflow: clip;
+  clip-path: circle(44.75%);
+}
+.sights span,
+.cursor,
+.star {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.sights span,
+.cursor {
+  pointer-events: none;
+  color: var(--obs-light);
+}
+.sights span {
+  width: 200%;
+  height: 200%;
+  opacity: .45;
+}
+.sights span::before,
+.sights span::after {
+  content: "";
+  position: absolute;
+}
+.sights span::before {
+  width: 100%;
+  top: 50%;
+  border-top: 1px dashed;
+}
+.sights span::after {
+  height: 100%;
+  left: 50%;
+  border-left: 1px dashed;
+}
+.cursor { width: clamp(2.625rem, 12%, 3.5rem); }
+.cursor svg { display: block; width: 100%; }
+.star {
+  display: grid;
+  place-items: center;
+  width: max(2.875rem, 12%);
+  aspect-ratio: 1;
+  color: var(--chakra-colors-accent-emphasized);
+  cursor: grab;
+  touch-action: none;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--obs-sky) 28%, transparent);
+}
+.star svg {
+  width: 63%;
+  height: auto;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 40%, transparent));
+}
+.star span {
+  position: absolute;
+  bottom: 100%;
+  white-space: nowrap;
+  padding-inline: .1875rem;
+  background: var(--obs-sky);
+  font: 58 .8125rem/1 var(--chakra-fonts-mono);
+  color: var(--chakra-colors-text-body);
+}
+.star[aria-current],
+.star[aria-current] span { color: var(--obs-light); }
+.star[aria-current] svg { filter: drop-shadow(0 0 7px currentColor); }
+.star:is(:hover, :focus-visible) { text-decoration: none; }
+.star:active { cursor: grabbing; }
+
+/* Keep a stable line of sight between each title and its star. */
+.title {
+  display: grid;
+  position: relative;
+  grid-template-columns: 2.75rem 1fr;
+  align-content: center;
+  align-items: center;
+  row-gap: .375rem;
+  padding-block: .875rem;
+  border-bottom: 1px solid var(--chakra-colors-edge-muted);
+  color: var(--chakra-colors-text-body);
+  touch-action: manipulation;
+}
+.title:is(:hover, :focus-visible) { text-decoration: none; }
+.title[data-target="true"] { color: var(--obs-light); }
+.title[data-target="true"]:is(:hover, :focus-visible) .name {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% 1px;
+}
+.title:active .name {
+  color: var(--chakra-colors-surface-page);
+  background-color: var(--obs-light);
+}
+.number {
+  grid-area: 1 / 1 / 3;
+  position: relative;
+  font: 50 .875rem/1.3 var(--chakra-fonts-mono);
+  color: var(--chakra-colors-accent-emphasized);
+}
+.number::before {
+  display: none;
+  position: absolute;
+  content: "";
+  width: .5rem;
+  height: .875rem;
+  top: 50%;
+  transform: translateY(-50%);
+  right: .625rem;
+  background: currentColor;
+  clip-path: polygon(0 0, 25% 0, 25% 15%, 50% 15%, 50% 30%, 75% 30%, 75% 43%, 100% 43%, 100% 57%, 75% 57%, 75% 70%, 50% 70%, 50% 85%, 25% 85%, 25% 100%, 0 100%);
+}
+.title[data-target="true"] .number { color: inherit; }
+.title[data-target="true"] .number::before { display: block; }
+.name {
+  width: fit-content;
+  text-wrap: pretty;
+  font: 400 clamp(1.125rem, 2.1cqi, 1.5rem)/1.24 var(--chakra-fonts-heading);
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .625rem;
+  color: var(--chakra-colors-text-muted);
+  font: 36 .8125rem/1.4 var(--chakra-fonts-mono);
+}
+.meta time::after {
+  content: "·";
+  margin-left: .625rem;
+}
+.reading {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: center;
+  margin: 1.125rem auto .375rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--chakra-colors-edge-default);
+  width: 100%;
+}
+.hint {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -55%);
+  background: var(--chakra-colors-surface-page);
+  color: var(--chakra-colors-text-muted);
+  padding-inline: .75rem;
+  font: 36 .8125rem/1.2 var(--chakra-fonts-mono);
+  width: max-content;
+  max-width: 100%;
+  text-align: center;
+}
+.hint span:not(:first-child) { display: none; }
+@media (pointer: coarse) {
+  .hint span:first-child { display: none; }
+  .hint span:nth-child(2) { display: inline; }
+}
+.finder:has(:focus-visible) + .reading .hint span { display: none; }
+.finder:has(:focus-visible) + .reading .hint span:last-child { display: inline; }
+.reading > div { grid-area: 1 / -2; }
+.reading > div[aria-hidden="true"] { visibility: hidden; }
+.reading a {
+  display: inline-flex;
+  align-items: center;
+  padding-block: .25rem;
+  min-height: 2.75rem;
+  font: 400 1.125rem/1.25 var(--chakra-fonts-heading);
+  color: var(--obs-light);
+}
+.reading a span {
+  white-space: nowrap;
+  margin-right: .4rem;
+  font: 50 .875rem/1 var(--chakra-fonts-mono);
+}
+.labels p { margin-top: .875rem; }
+.labels p,
+.reading p {
+  color: var(--chakra-colors-text-body);
+  font: 400 1rem/1.55 var(--chakra-fonts-body);
+  text-wrap: pretty;
+}
+.scope {
+  display: none;
+  width: 4rem;
+  color: var(--chakra-colors-accent-emphasized);
+}
+.scope g { transform-origin: center; }
+
+@container (width < 25rem) {
+  .topics { margin-block: .25rem .75rem; gap: 0 .75rem; }
+  .topics a { font-size: .8125rem; min-width: 2.125rem; }
+}
+
+@container (width >= 39rem) {
+  .field {
+    grid-template-columns: 44% 1fr;
+    gap: .5rem 2.5rem;
+  }
+  .finder { width: min(100%, 25rem); }
+  .reading {
+    grid-area: 4 / 1 / 5 / -1;
+    grid-template-columns: 4rem 1fr;
+    gap: 1.625rem;
+    min-height: 8rem;
+    max-width: 48rem;
+    margin-block: 1.25rem 0;
+    border-bottom: none;
+  }
+  .scope { display: block; }
+  .reading a { font-size: 1.25rem; }
+  .labels p, .reading p { font-size: 1.0625rem; }
+  .title { padding-block: .75rem; }
+  .labels { grid-column: 2; }
+}
+
+@container (width >= 50rem) {
+  .field[data-filtered="false"] {
+    grid-template-columns: 1fr min(41%, max(24rem, 100svh - 21rem)) 1fr;
+    grid-template-rows: repeat(3, 1fr) auto;
+    gap: 0;
+  }
+  .field[data-filtered="false"] .finder {
+    width: 100%;
+    grid-area: 1 / 2 / 4;
+  }
+  .field[data-filtered="false"] .leaders { display: block; }
+  .field[data-filtered="false"] .labels { display: contents; }
+  .field[data-filtered="false"] .star span { display: none; }
+  .field[data-filtered="false"] .title {
+    grid-row: var(--row);
+    padding-block: .5rem;
+    grid-template-columns: 2.25rem 1fr;
+    border: 0;
+    row-gap: .625rem;
+    min-height: 5rem;
+  }
+  .field[data-filtered="false"] .title[data-side="left"] {
+    grid-column: 1;
+    text-align: right;
+    direction: rtl;
+    padding-left: .25rem;
+  }
+  .field[data-filtered="false"] .title[data-side="right"] { grid-column: 3; }
+  .field[data-filtered="false"] .name {
+    direction: ltr;
+    text-wrap: balance;
+  }
+  .field[data-filtered="false"] .meta { direction: ltr; }
+  .field[data-filtered="false"] .title[data-side="left"] .meta { justify-content: end; }
+  .field[data-filtered="false"] .title[data-side="left"]:is(:hover, :focus-visible) .name {
+    background-position: right bottom;
+  }
+  .field[data-filtered="false"] .reading a span { display: none; }
+  .field[data-filtered="false"] .number {
+    font-size: 0;
+    direction: ltr;
+    width: 100%;
+    height: 1rem;
+  }
+  .field[data-filtered="false"] .number::before {
+    display: block;
+    width: .625rem;
+    height: .625rem;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background: var(--chakra-colors-surface-page);
+    border: 1px solid var(--obs-line);
+    clip-path: none;
+  }
+  .field[data-filtered="false"] .title[data-target="true"] .number::before {
+    width: .875rem;
+    height: .875rem;
+    border: 2px solid;
+    background: currentColor;
+    box-shadow: inset 0 0 0 2px var(--chakra-colors-surface-page);
+  }
+}
+
+@media (min-width: 54rem) and (max-height: 53rem) {
+  .index { padding-block: 1rem; }
+  .topics { margin-block: 0 .75rem; }
+  .reading { padding-block: .5rem; }
+}
+
+.waypoint {
+  margin-bottom: 1.25rem;
+  width: 100%;
+  border-bottom: 1px solid var(--chakra-colors-edge-muted);
+  padding-bottom: .375rem;
+}
+.waypoint a { gap: .625rem; }
+.waypoint > a { color: var(--chakra-colors-text-body); }
+.waypoint a:hover { color: var(--obs-light); }
+.waypoint .links { stroke-width: 8; }
+.fix { transform-box: fill-box; transform-origin: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .field[data-motion-state="active"] .dust { animation: twinkle 3.5s infinite alternate ease-in-out; }
+  .links path { transition: stroke .18s; }
+  .star:active svg { scale: .82; }
+  .cursor, .sights span { transition: left .24s, top .24s; }
+  .cursor svg, .fix { animation: obs-acquire .36s ease-out; }
+  .pulse { animation: obs-trace .5s ease-out; }
+  .scope g { transition: transform .36s cubic-bezier(.25, 1.45, .6, 1); }
+  .title[data-target="true"] .name { animation: obs-type .25s steps(4); }
+  .title[data-target="true"]:is(:hover, :focus-visible) .name {
+    animation: obs-type .25s steps(4), obs-scan .2s steps(10);
+  }
+  .title[data-target="true"] .number::before { animation: obs-snap .25s steps(4); }
+}
+@keyframes twinkle {
+  to { opacity: .42; }
+}
+@keyframes obs-acquire {
+  0% { scale: 1.65; opacity: .2; }
+  72% { scale: .86; }
+}
+@keyframes obs-trace {
+  0% { stroke-dashoffset: .12; opacity: 1; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+@keyframes obs-type {
+  0% { text-shadow: 3px 0 var(--chakra-colors-edge-default), -2px 0 var(--chakra-colors-accent-subtle); }
+  50% { text-shadow: -1px 0 var(--chakra-colors-edge-default); }
+}
+@keyframes obs-scan {
+  from { background-size: 0 1px; }
+}
+@keyframes obs-snap {
+  0% { scale: 1.6; }
+  75% { scale: .8; }
+}
+@media print {
+  .finder, .waypoint, .reading { display: none; }
+}

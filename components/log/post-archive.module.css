@@ -1,0 +1,95 @@
+.archive {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1rem;
+  font-family: var(--chakra-fonts-body);
+}
+@media (min-width: 48rem) {
+  .archive { padding-inline: 2rem; }
+}
+.archive h1, .archive h2 {
+  font-family: var(--chakra-fonts-heading);
+  font-weight: 400;
+}
+.archive :focus-visible, .reader nav :focus-visible {
+  outline: 2px solid var(--chakra-colors-accent-emphasized);
+  outline-offset: 3px;
+}
+.views, .pages {
+  display: flex;
+  align-items: center;
+  font: 40 .875rem/1.4 var(--chakra-fonts-mono);
+}
+.views {
+  border: 1px solid var(--chakra-colors-edge-default);
+  border-radius: .25rem;
+}
+.views a, .pages a {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: .875rem;
+  min-height: 2.75rem;
+  color: var(--chakra-colors-text-muted);
+}
+.views a[aria-current] {
+  color: var(--chakra-colors-accent-emphasized);
+  background: var(--chakra-colors-accent-subtle);
+  box-shadow: inset 0 -2px currentColor;
+}
+.views a:hover, .pages a:hover { color: var(--chakra-colors-text-body); }
+.pages {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: .75rem;
+}
+.pages a { color: var(--chakra-colors-accent-emphasized); }
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.reader {
+  width: 100%;
+  padding: clamp(1.125rem, 3vw, 2.25rem) 1rem 2rem;
+  margin-inline: auto;
+  max-width: 46rem;
+  overflow-wrap: anywhere;
+}
+.header h1 {
+  margin-top: 1rem;
+  font: 400 clamp(2rem, 1.55rem + 1.8vw, 2.75rem)/1.16 var(--chakra-fonts-heading);
+  text-wrap: balance;
+}
+.header a:hover {
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+.details, .format {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem 1rem;
+  font: 36 .875rem/1.45 var(--chakra-fonts-mono);
+  color: var(--chakra-colors-text-muted);
+}
+.details:empty { display: none; }
+.details + div, .header h1 + .details { margin-top: 1rem; }
+.format { gap: .5rem; }
+.format svg, .details a { color: var(--chakra-colors-accent-emphasized); }
+.lead {
+  margin: 1.25rem auto 1.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--chakra-colors-edge-muted);
+  font: 400 1.25rem/1.6 var(--chakra-fonts-body);
+  color: var(--chakra-colors-text-muted);
+  text-wrap: pretty;
+}
+@media (width < 30rem) {
+  .views, .pages { font-size: .8125rem; }
+  .views a, .pages a { padding-inline: .625rem; }
+}
+@media print {
+  .views, .pages { display: none; }
+}
