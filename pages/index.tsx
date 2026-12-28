@@ -16,7 +16,8 @@ import { loadPortfolioEntriesMetadata } from "@/lib/utils/portfolio";
 import { loadPostsMetadata } from "@/lib/utils/posts";
 import type { PortfolioEntry } from "@/types/portfolio";
 import type { PostMetaData } from "@/types/posts";
-import type { AnalyticsData } from "@/types/analytics";
+import { join } from "node:path";
+import { readDashboardPreview, type DashboardPreviewData } from "@/lib/dashboard/read";
 import { SocialBar } from "@/components/common/social-bar";
 import { PortfolioPreview } from "@/components/portfolio/portfolio-preview";
 import { DashboardPreview } from "@/components/dashboard/dashboard-preview";
@@ -29,7 +30,7 @@ type SortMode = "recent" | "popular";
 const HeroSection = ({
   analyticsData,
 }: {
-  analyticsData: AnalyticsData | null;
+  analyticsData: DashboardPreviewData;
 }) => {
   const precomputedAscii = HERO_ASCII.widths["300"];
 
@@ -173,6 +174,7 @@ const ExpeditionLog = ({ posts }: { posts: PostMetaData[] }) => {
                 <HStack fontSize="xs" color="text.meta" gap={2} flexWrap="wrap">
                   <Text>
                     {new Date(post.date).toLocaleDateString("en-US", {
+                      timeZone: "UTC",
                       year: "numeric",
                       month: "short",
                       day: "numeric",
@@ -219,7 +221,7 @@ const ExpeditionLog = ({ posts }: { posts: PostMetaData[] }) => {
 interface HomeProps {
   latestEntries: PortfolioEntry[];
   latestPosts: PostMetaData[];
-  analyticsData: AnalyticsData | null;
+  analyticsData: DashboardPreviewData;
 }
 
 export const getStaticProps: GetStaticProps<HomeProps> = async () => {
@@ -228,33 +230,7 @@ export const getStaticProps: GetStaticProps<HomeProps> = async () => {
   const posts = await loadPostsMetadata();
   const latestPosts = posts.slice(0, 5);
 
-  // Load analytics data for dashboard preview
-  let analyticsData: AnalyticsData | null = null;
-  try {
-    const fs = await import("fs/promises");
-    const path = await import("path");
-    const dataDir = path.join(process.cwd(), "data");
-    const files = await fs.readdir(dataDir);
-
-    const analyticsFiles = files.filter(
-      (f: string) =>
-        f === "aw_analytics.json" || f.match(/^\d{6}_aw_analytics\.json$/)
-    );
-
-    if (analyticsFiles.length > 0) {
-      const datedFiles = analyticsFiles
-        .filter((f: string) => f.match(/^\d{6}_aw_analytics\.json$/))
-        .sort()
-        .reverse();
-      const latestFile =
-        datedFiles.length > 0 ? datedFiles[0] : analyticsFiles[0];
-      const filePath = path.join(dataDir, latestFile);
-      const content = await fs.readFile(filePath, "utf8");
-      analyticsData = JSON.parse(content) as AnalyticsData;
-    }
-  } catch {
-    // Analytics data is optional — fail silently
-  }
+  const analyticsData = await readDashboardPreview(join(process.cwd(), "data"));
 
   return {
     props: {

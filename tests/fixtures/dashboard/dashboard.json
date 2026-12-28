@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "weeks": [
+    {
+      "start": "2026-09-28",
+      "completedRuns": 68,
+      "models": {"Claude Opus 5.5":{"seconds":49500,"runs":54,"apiMicros":32450000},"GPT-6.1 Sol":{"seconds":8160,"runs":14,"apiMicros":3600000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":8},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":1}],
+      "unresolved": 1,
+      "skills": {"research":13,"design-docs":9,"technical-writing":7,"design-review":5,"find-docs":3,"browser-qa":1},
+      "commands": {"/design":6,"/design-review":4,"/address-feedback":3,"/reframe":2,"/pr-update":1}
+    },
+    {
+      "start": "2026-10-05",
+      "completedRuns": 73,
+      "models": {"Claude Opus 5.5":{"seconds":41040,"runs":41,"apiMicros":26850000},"GPT-6.1 Sol":{"seconds":21720,"runs":32,"apiMicros":8000000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":19},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":3}],
+      "unresolved": 3,
+      "skills": {"design-docs":12,"design-review":11,"research":11,"technical-writing":6,"find-docs":5},
+      "commands": {"/design":8,"/design-review":7,"/address-feedback":4,"/pr-update":2,"/deepen":1,"/reframe":1}
+    },
+    {
+      "start": "2026-10-12",
+      "completedRuns": 75,
+      "models": {"Claude Opus 5.5":{"seconds":31800,"runs":36,"apiMicros":22600000},"GPT-6.1 Sol":{"seconds":26580,"runs":39,"apiMicros":10150000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":24},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":4}],
+      "unresolved": 4,
+      "skills": {"research":15,"design-docs":10,"technical-writing":9,"design-review":8,"find-docs":6,"browser-qa":2},
+      "commands": {"/design":7,"/design-review":5,"/address-feedback":4,"/reframe":4,"/pr-update":3,"/deepen":1}
+    },
+    {
+      "start": "2026-10-19",
+      "completedRuns": 78,
+      "models": {"Claude Opus 5.5":{"seconds":42540,"runs":44,"apiMicros":29500000},"GPT-6.1 Sol":{"seconds":24840,"runs":34,"apiMicros":9000000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":22},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":4}],
+      "unresolved": 1,
+      "skills": {"research":18,"design-docs":11,"design-review":9,"technical-writing":8,"find-docs":2,"browser-qa":1},
+      "commands": {"/design":9,"/design-review":7,"/address-feedback":5,"/deepen":2,"/pr-update":1,"/reframe":1}
+    },
+    {
+      "start": "2026-10-26",
+      "completedRuns": 78,
+      "models": {"Claude Opus 5.5":{"seconds":24120,"runs":30,"apiMicros":18450000},"GPT-6.1 Sol":{"seconds":35760,"runs":48,"apiMicros":13950000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":26},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":7}],
+      "unresolved": 3,
+      "skills": {"research":14,"technical-writing":10,"design-docs":6,"design-review":5,"browser-qa":3,"find-docs":3},
+      "commands": {"/design":4,"/design-review":3,"/reframe":3,"/address-feedback":2,"/pr-update":2}
+    },
+    {
+      "start": "2026-11-02",
+      "completedRuns": 95,
+      "models": {"Claude Opus 5.5":{"seconds":34080,"runs":41,"apiMicros":24900000},"GPT-6.1 Sol":{"seconds":44880,"runs":54,"apiMicros":15600000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":31},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":8}],
+      "unresolved": 5,
+      "skills": {"design-docs":14,"design-review":12,"research":12,"technical-writing":8,"find-docs":6,"browser-qa":2},
+      "commands": {"/design":9,"/design-review":8,"/address-feedback":4,"/pr-update":3,"/reframe":2,"/deepen":1}
+    },
+    {
+      "start": "2026-11-09",
+      "completedRuns": 85,
+      "models": {"Claude Opus 5.5":{"seconds":29580,"runs":34,"apiMicros":21100000},"GPT-6.1 Sol":{"seconds":37140,"runs":51,"apiMicros":13550000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":27},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":5}],
+      "unresolved": 2,
+      "skills": {"design-docs":11,"research":9,"design-review":8,"find-docs":7,"technical-writing":5,"browser-qa":4},
+      "commands": {"/address-feedback":6,"/design":6,"/design-review":5,"/pr-update":5,"/deepen":1,"/reframe":1}
+    },
+    {
+      "start": "2026-11-16",
+      "completedRuns": 99,
+      "models": {"Claude Opus 5.5":{"seconds":33360,"runs":38,"apiMicros":24250000},"Gemini 4 Neon":{"seconds":7320,"runs":12,"apiMicros":2340000},"GPT-6.1 Sol":{"seconds":35160,"runs":49,"apiMicros":12700000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":25},{"from":"Claude Opus 5.5","to":"Gemini 4 Neon","count":7},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":6},{"from":"GPT-6.1 Sol","to":"Gemini 4 Neon","count":2},{"from":"Gemini 4 Neon","to":"GPT-6.1 Sol","count":1}],
+      "unresolved": 4,
+      "skills": {"design-docs":10,"design-review":9,"research":8,"browser-qa":6,"find-docs":5,"technical-writing":3},
+      "commands": {"/design":7,"/design-review":6,"/address-feedback":5,"/deepen":3,"/pr-update":3,"/reframe":1}
+    },
+    {
+      "start": "2026-11-23",
+      "completedRuns": 110,
+      "models": {"Claude Opus 5.5":{"seconds":38400,"runs":40,"apiMicros":26300000},"Gemini 4 Neon":{"seconds":14040,"runs":26,"apiMicros":5160000},"GPT-6.1 Sol":{"seconds":31680,"runs":44,"apiMicros":11600000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":21},{"from":"Claude Opus 5.5","to":"Gemini 4 Neon","count":15},{"from":"GPT-6.1 Sol","to":"Gemini 4 Neon","count":5},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":4},{"from":"Gemini 4 Neon","to":"GPT-6.1 Sol","count":2}],
+      "unresolved": 2,
+      "skills": {"design-docs":12,"design-review":8,"browser-qa":7,"research":7,"find-docs":6,"technical-writing":4},
+      "commands": {"/design":8,"/design-review":4,"/pr-update":4,"/address-feedback":3,"/deepen":2,"/reframe":1}
+    },
+    {
+      "start": "2026-11-30",
+      "completedRuns": 102,
+      "models": {"Claude Opus 5.5":{"seconds":29700,"runs":36,"apiMicros":21500000},"Gemini 4 Neon":{"seconds":25920,"runs":38,"apiMicros":8260000},"GPT-6.1 Sol":{"seconds":20760,"runs":28,"apiMicros":8750000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"Gemini 4 Neon","count":22},{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":14},{"from":"GPT-6.1 Sol","to":"Gemini 4 Neon","count":8},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":5},{"from":"Gemini 4 Neon","to":"GPT-6.1 Sol","count":1}],
+      "unresolved": 3,
+      "skills": {"design-docs":11,"browser-qa":10,"research":9,"technical-writing":8,"design-review":7,"find-docs":3},
+      "commands": {"/design":6,"/design-review":5,"/address-feedback":4,"/deepen":3,"/pr-update":2,"/reframe":1}
+    },
+    {
+      "start": "2026-12-07",
+      "completedRuns": 121,
+      "models": {"Claude Opus 5.5":{"seconds":37200,"runs":39,"apiMicros":27600000},"GPT-6.3 Astra":{"seconds":24120,"runs":29,"apiMicros":18700000},"Gemini 4 Neon":{"seconds":22920,"runs":35,"apiMicros":7600000},"GPT-6.1 Sol":{"seconds":10680,"runs":18,"apiMicros":4750000}},
+      "handoffs": [{"from":"Claude Opus 5.5","to":"Gemini 4 Neon","count":14},{"from":"GPT-6.3 Astra","to":"Gemini 4 Neon","count":10},{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":8},{"from":"Claude Opus 5.5","to":"GPT-6.3 Astra","count":6},{"from":"GPT-6.3 Astra","to":"GPT-6.1 Sol","count":5},{"from":"GPT-6.1 Sol","to":"Gemini 4 Neon","count":4},{"from":"GPT-6.3 Astra","to":"Claude Opus 5.5","count":4},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":3},{"from":"Gemini 4 Neon","to":"GPT-6.1 Sol","count":1}],
+      "unresolved": 4,
+      "skills": {"browser-qa":13,"research":11,"design-review":10,"design-docs":9,"technical-writing":7,"find-docs":4},
+      "commands": {"/pr-update":8,"/design":7,"/design-review":6,"/deepen":4,"/address-feedback":3,"/reframe":2}
+    },
+    {
+      "start": "2026-12-14",
+      "completedRuns": 135,
+      "models": {"Claude Opus 5.5":{"seconds":19680,"runs":25,"apiMicros":15100000},"GPT-6.3 Astra":{"seconds":61560,"runs":57,"apiMicros":42100000},"Gemini 4 Neon":{"seconds":27180,"runs":41,"apiMicros":9280000},"GPT-6.1 Sol":{"seconds":6780,"runs":12,"apiMicros":3550000}},
+      "handoffs": [{"from":"GPT-6.3 Astra","to":"Gemini 4 Neon","count":26},{"from":"GPT-6.3 Astra","to":"Claude Opus 5.5","count":12},{"from":"Claude Opus 5.5","to":"Gemini 4 Neon","count":7},{"from":"GPT-6.3 Astra","to":"GPT-6.1 Sol","count":7},{"from":"Claude Opus 5.5","to":"GPT-6.3 Astra","count":4},{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":2},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":1},{"from":"GPT-6.1 Sol","to":"Gemini 4 Neon","count":1},{"from":"Gemini 4 Neon","to":"GPT-6.1 Sol","count":1}],
+      "unresolved": 3,
+      "skills": {"browser-qa":19,"technical-writing":9,"find-docs":8,"design-docs":7,"design-review":6,"research":5},
+      "commands": {"/pr-update":12,"/address-feedback":5,"/design":4,"/reframe":4,"/design-review":3,"/deepen":2}
+    }
+  ]
+}
