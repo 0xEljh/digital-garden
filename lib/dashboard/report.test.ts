@@ -146,6 +146,7 @@ test("the reader projects only matching ActivityWatch summaries and each input f
     const desktop = await readDashboard(dir, "1");
     expect(desktop?.current.activity?.seconds).toBe(600);
     expect(desktop?.current.activity?.segments.map(s => s.seconds)).toEqual([120, 240, 240]);
+    expect(desktop?.series.map(s => [s.activity?.seconds, s.seconds])).toEqual([[300, null], [600, null]]);
     expect(desktop?.current.activity?.chatSeconds).toBe(90);
     expect(JSON.stringify(desktop)).not.toContain("private");
     await writeFile(agents, JSON.stringify({ version: 1, weeks }));

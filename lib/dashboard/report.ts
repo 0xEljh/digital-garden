@@ -94,7 +94,7 @@ export function report(weeks: Week[], activity: Activity[], requested?: string |
   return {
     periods, period, range: `${date(start, crossYear)}–${date(through, true)}`,
     current: summarize(selected.filter(w => dateMs(w.start) >= start), activity, names, start, end),
-    series: Array.from({ length: selected.length ? (end - first) / weekMs : 0 }, (_, i) => {
+    series: Array.from({ length: (end - first) / weekMs }, (_, i) => {
       const day = first + i * weekMs;
       const week = byDate.get(day);
       return summarize(week ? [week] : [], activity, names, day, day + weekMs);

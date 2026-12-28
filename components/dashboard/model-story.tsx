@@ -236,7 +236,7 @@ export function ModelStory({ current, series, pinned, pin }: {
       </>}
     </div>
     <div className={styles.notes}>
-      <span>{!detail.reportedWeeks ? "No agent report for this week." : <>
+      <span>{!detail.reportedWeeks ? `No agent report for this ${detail.expectedWeeks === 1 ? "week" : "period"}.` : <>
         {!detail.available && "Agent time unavailable. "}
         Measured {detail.measuredRuns.toLocaleString("en-US")} of {detail.completedRuns.toLocaleString("en-US")} completed runs.
         {detail.reportedWeeks < detail.expectedWeeks && ` Reports for ${detail.reportedWeeks} of ${detail.expectedWeeks} weeks.`}

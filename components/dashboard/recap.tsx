@@ -50,10 +50,6 @@ export function Recap({ data }: { data: Report }) {
   const initial = data.period === 1 && series.length === 2 ? 1 : null;
   const [pinned, pin] = useState<number | null>(initial);
   const summary = pinned === null ? current : series[pinned];
-  if (!series.length) return <>
-    <p className={styles.empty}>No agent report for this period.</p>
-    <Desktop activity={current.activity} weeks={data.period} />
-  </>;
   return <>
     <ModelStory {...{ current, series, pinned, pin }} />
     {pinned !== initial && <button type="button" className={styles.reset + " " + styles.scope} onClick={() => pin(initial)}>
