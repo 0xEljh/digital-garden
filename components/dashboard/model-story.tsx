@@ -8,13 +8,14 @@ function bands(series: Summary[]) {
   const offsets = series.map(() => 0);
   return stack.map(name => {
     const samples = series.map((week, i) => {
+      if (!week.available) return null;
       const share = week.models.find(m => m.name === name)?.share ?? 0;
       const top = offsets[i];
       offsets[i] = top + share;
       return { top, share };
     });
     return { name, samples };
-  }).filter(layer => layer.samples.some(point => point.share));
+  }).filter(layer => layer.samples.some(point => point?.share));
 }
 
 const Strata = memo(function Strata({ layers, trace }: {
@@ -22,18 +23,28 @@ const Strata = memo(function Strata({ layers, trace }: {
 }) {
   return <svg className={styles.strata} viewBox="0 0 1000 250" preserveAspectRatio="none" aria-hidden="true">
     {layers.map(({ name, samples }) => {
-      const start = Math.max(0, samples.findIndex(point => point.share) - 1);
       const step = 1000 / (samples.length - 1);
-      const count = Math.ceil(Math.max(...samples.map(point => point.share)) * 62);
+      const count = Math.ceil(Math.max(...samples.map(point => point?.share ?? 0)) * 62);
       // Connect equal fractional heights within this band, with horizontal
       // tangents at the weekly samples and shoulders for the end labels.
       function strand(fraction: number) {
-        const y = samples.map(({ top, share }) => ((top + share * fraction) * 250).toFixed(2));
-        let d = samples[0].share ? `M-400 ${y[0]}H0` : `M${start * step} ${y[start]}`;
-        for (let i = start; i < y.length - 1; i++) {
-          d += `C${(i + .45) * step} ${y[i]} ${(i + .55) * step} ${y[i + 1]} ${(i + 1) * step} ${y[i + 1]}`;
+        const y = samples.map(p => p && ((p.top + p.share * fraction) * 250).toFixed(2));
+        let d = "";
+        for (let i = 0; i < samples.length; i++) {
+          const point = samples[i];
+          if (!point) continue;
+          const previous = samples[i - 1];
+          // Taper to recorded zeroes, but stop at a short shoulder beside
+          // a gap so even a single isolated week has a visible band.
+          if (previous && (previous.share || point.share)) {
+            if (!previous.share) d += `M${(i - 1) * step} ${y[i - 1]}`;
+            d += `C${(i - .55) * step} ${y[i - 1]} ${(i - .45) * step} ${y[i]} ${i * step} ${y[i]}`;
+          } else if (point.share) {
+            d += `M${i === 0 ? -400 : (i - .25) * step} ${y[i]}H${i * step}`;
+          }
+          if (point.share && !samples[i + 1]) d += `H${i === samples.length - 1 ? 1400 : (i + .25) * step}`;
         }
-        return d + "H1400";
+        return d;
       }
       return <g key={name} fill="none" stroke={marks[name].ink} opacity={trace && trace !== name ? .16 : 1}>
         {Array.from({ length: count + 1 }, (_, j) => {
@@ -45,6 +56,37 @@ const Strata = memo(function Strata({ layers, trace }: {
     })}
   </svg>;
 });
+
+// Pack labels in stack order, reserving space below each for the remaining
+// labels. The plot is at least 12rem tall; 14% leaves room for the outline.
+function points(layers: ReturnType<typeof bands>, i: number, labelAll: boolean, trace: Model | null) {
+  const candidates = layers.flatMap(({ name, samples }) => {
+    const point = samples[i];
+    if (!point?.share) return [];
+    const y = (point.top + point.share / 2) * 100;
+    return [{ name, share: point.share, y }];
+  });
+  // Keep the trace and largest bands. Additional labels must fit their band.
+  const priority = (point: typeof candidates[number]) => point.name === trace ? 1 : point.share;
+  const visible = candidates.sort((a, b) => priority(b) - priority(a))
+    .filter((point, index) => index < 4 || point.share >= .15).sort((a, b) => a.y - b.y);
+  const traceY = Math.min(97, visible.find(point => point.name === trace)?.y ?? -Infinity);
+  let next = 3;
+  return visible.map(({ name, share, y }, index) => {
+    const limit = 97 - (visible.length - index - 1) * 14;
+    const labeled = labelAll || trace === name;
+    // Hide crowded interior marks instead of moving them onto another band.
+    if (!labeled && (y < next || Math.abs(y - traceY) < 11)) return null;
+    const center = labelAll ? Math.min(limit, Math.max(next, y)) : labeled ? traceY : y;
+    next = center + (labelAll ? 14 : 8);
+    return <span key={name} className={styles.point} data-label={labeled} data-traced={!trace || name === trace}
+      style={{ top: `${center}%`, color: marks[name].ink }}>
+      <Mark name={name} />
+      {labeled && <><span className={styles.pointName}>{marks[name].label}</span>
+        <span className={styles.pointValue}>{percent(share)}</span></>}
+    </span>;
+  });
+}
 
 function Trend({ series, active, trace, inspect, pin }: {
   series: Summary[]; active: number | null; trace: Model | null;
@@ -74,7 +116,7 @@ function Trend({ series, active, trace, inspect, pin }: {
   return <div className={styles.graphic} data-weeks={n} role="slider" tabIndex={0}
     aria-label="Inspect weekly agent time" aria-describedby="slider-help"
     aria-valuemin={n === 2 ? 1 : 0} aria-valuemax={n} aria-valuenow={active === null ? 0 : active + 1}
-    aria-valuetext={active === null ? `All ${n} weeks` : series[active].range}
+    aria-valuetext={active === null ? `All ${n} weeks` : series[active].range + (series[active].available ? "" : ", unavailable")}
     onKeyDown={keyDown}
     onPointerDown={e => {
       if (!e.isPrimary || e.button !== 0) return;
@@ -99,21 +141,12 @@ function Trend({ series, active, trace, inspect, pin }: {
       {series.map((week, i) => {
         const here = i === active;
         const end = i === 0 || i === n - 1;
-        const showEnd = end && (active === null || n < 12 || Math.abs(active - i) > 2);
+        const distance = active === null ? Infinity : Math.abs(active - i);
+        const showEnd = end && (n < 12 || distance > 2);
         return <div className={styles.tick} key={week.start} style={{ left: `${i * 100 / (n - 1)}%` }}
           data-active={here} data-edge={end} data-minor={!end && i % 3 !== 0}
-          data-near={active !== null && !here && Math.abs(active - i) <= 2}>
-          {layers.map(({ name, samples }) => {
-            const { top, share } = samples[i];
-            if (!share) return null;
-            const labeled = here || showEnd || trace === name;
-            return <span key={name} className={styles.point} data-label={labeled} data-traced={!trace || name === trace}
-              style={{ top: `${(top + share / 2) * 100}%`, color: marks[name].ink }}>
-              <Mark name={name} />
-              {labeled && <><span className={styles.pointName}>{marks[name].label}</span>
-                <span className={styles.pointValue}>{percent(share)}</span></>}
-            </span>;
-          })}
+          data-near={!here && distance <= 2} data-distance={active === null ? undefined : distance}>
+          {points(layers, i, here || showEnd, trace)}
           <span className={styles.week}>{week.start}{n === 2 && i === 0 && " · prior"}</span>
         </div>;
       })}

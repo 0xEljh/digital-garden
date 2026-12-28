@@ -146,6 +146,7 @@
 .tick[data-active="true"] { z-index: 1; }
 .tick[data-active="true"] .point { outline: 1px solid currentColor; opacity: 1; }
 .graphic[data-weeks="12"] [data-tracing="true"] .pointName { display: none; }
+.graphic[data-weeks="12"] [data-tracing="true"] .point { padding-inline: .2rem; }
 
 .inspector { margin-top: .25rem; }
 .columns {
@@ -272,6 +273,7 @@
 .segments dd span { margin-left: .5rem; color: var(--muted); font-size: .875rem; }
 
 @media (max-width: 62rem) {
+  .graphic[data-weeks="12"] .pointName { display: none; }
   .graphic[data-weeks="12"] .tick[data-minor="true"]:not([data-active="true"]) .week { display: none; }
   .graphic[data-weeks="12"] .tick[data-near="true"] .week { display: none; }
   .graphic[data-weeks="12"] .tick:not([data-active="true"]):not([data-edge="true"]) .pointValue { display: none; }
@@ -294,7 +296,7 @@
   .week, .point, .point[data-label="true"] { font-size: .75rem; gap: .2rem; }
   .pointName { display: none; }
   .tick[data-edge="true"] .point { padding-inline: .2rem; }
-  .graphic[data-weeks="2"] .tick:first-of-type .week { transform: translate(-32%, -50%); }
+  .graphic[data-weeks="2"] .tick:first-of-type .week { transform: translate(-28%, -50%); }
   .graphic[data-weeks="12"] .tick:not([data-active="true"]):not([data-edge="true"]) .point { padding: .125rem; }
   .columns { grid-template-columns: minmax(0, 1fr) 3.625rem 5.25rem 5.25rem; }
   .avg { display: none; }
@@ -315,11 +317,13 @@
   .segments > div { display: flex; gap: .625rem; align-items: baseline; justify-content: space-between; }
   .segments dd { margin: 0; font-size: .9375rem; }
 }
-@media (max-width: 30rem) {
+@media (max-width: 36rem) {
   .graphic[data-weeks="12"] .tick:not([data-active="true"]):not([data-edge="true"]) .week { display: none; }
   .graphic[data-weeks="12"] .tick:not([data-active="true"]):not([data-edge="true"]) .point { display: none; }
   .graphic[data-weeks="12"] .tick:not([data-active="true"]):not([data-edge="true"]) { background: color-mix(in srgb, var(--text) 30%, transparent); }
   .graphic[data-weeks="12"] .tick[data-near="true"] .point { display: none; }
+}
+@media (max-width: 30rem) {
   .head nav { width: 100%; justify-content: space-between; }
   .head a { font-size: .875rem; padding-inline: .625rem; }
   .long { min-width: 0; text-wrap: balance; }
@@ -333,6 +337,7 @@
   .caption { gap: 0; }
 }
 @media (max-width: 23.5rem) {
+  .graphic[data-weeks="12"] .tick[data-distance="3"] :is(.week, .point) { display: none; }
   .instruct { display: none; }
   .totals { font-size: 1rem; }
   .id .mark { width: .6875rem; height: .6875rem; }

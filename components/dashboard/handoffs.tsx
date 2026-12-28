@@ -84,10 +84,10 @@ export function Handoffs({ summary }: { summary: Summary }) {
       {byCount(summary, side).map(m => {
         const locked = pinned?.[here] === m.name && !pinned[there];
         const peer = focus?.[there];
-        const amount = peer ? routes.find(h => h[here] === m.name)?.count ?? 0 : m[side];
+        const amount = routes.reduce((sum, h) => h[here] === m.name ? sum + h.count : sum, 0);
         const endpoint = { [here]: m.name };
         return <button type="button" key={m.name} aria-pressed={locked} data-active={focus?.[here] === m.name}
-          data-muted={focus?.[here] ? focus[here] !== m.name : !amount}
+          data-muted={!amount && focus?.[here] !== m.name}
           aria-label={`${marks[m.name].label} ${side} ${amount}${peer ? ` ${side === "delegated" ? "to" : "for"} ${marks[peer].label}` : ""}`}
           onPointerEnter={e => { if (e.pointerType === "mouse") preview(endpoint); }}
           onPointerLeave={() => preview(null)}
@@ -106,7 +106,7 @@ export function Handoffs({ summary }: { summary: Summary }) {
   }}>
     <div className={styles.line}>
       <h2>cross-model handoffs</h2>
-      <span>{summary.handoffCount} confirmed · {summary.unresolved} unresolved</span>
+      <span>Overall: {summary.handoffCount} confirmed · {summary.unresolved} unresolved</span>
     </div>
     {top && <>
       <div className={`${styles.line} ${styles.bankHead}`}>
@@ -120,6 +120,7 @@ export function Handoffs({ summary }: { summary: Summary }) {
       <div className={`${styles.line} ${styles.caption}`}>
         <p aria-live="polite">{!focus && <>Most frequent: <Name name={top.from} /> → <Name name={top.to} /> · {tasks(top.count)}</>}
           {focus && <>
+            {hovered ? "Preview: " : "Selected: "}
             {focus.from && <Name name={focus.from} />}
             {focus.from && focus.to && " → "}
             {focus.to && <Name name={focus.to} />}
