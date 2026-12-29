@@ -72,7 +72,9 @@ def classify(aw, bucket, data):
         family = bucket.split("_", 1)[0].removeprefix("aw-watcher-web-")
         if not family:
             return None
-        url = data.get("url") or ""
+        url = data.get("url")
+        if not isinstance(url, str) or not url.strip():
+            return "other", None, family
         try:
             parsed = urlparse(url)
             # urllib validates the port only on access. Keep classifier failures fatal.

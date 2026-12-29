@@ -12,7 +12,7 @@ test("the comparison explains prior-week estimates even when the latest agent re
   const html = renderToStaticMarkup(
     <ModelStory current={current} series={series} initial={1} pinned={0} pin={() => {}} />,
   );
-  expect(html).toContain("$0.90");
-  expect(html).toContain("not actual spend");
-  expect(html).toContain("Weekly agent hours and API estimates");
+  expect(html).toContain("1 of 3 runs timed");
+  expect(html).toContain("17 Mar–23 Mar: 0h 01m, $0.90 API estimate, 1 of 3 runs priced");
+  expect(html).toContain("24 Mar–30 Mar: time unavailable, estimate unavailable");
 });

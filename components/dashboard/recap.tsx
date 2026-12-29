@@ -100,9 +100,6 @@ export function Recap({ data }: { data: Report }) {
     {summary.available && <Handoffs key={summary.range} summary={summary} />}
     {summary.reportedWeeks > 0 &&
       <section className={styles.chapter}>
-        {summary.reportedWeeks < summary.expectedWeeks && <p className={styles.note}>
-          {summary.reportedWeeks} of {summary.expectedWeeks} weeks reported
-        </p>}
         <div className={styles.pair} key={summary.range}>
           <Ranking title="user-invoked skills" rows={summary.userSkills} />
           <Ranking title="agent-invoked skills" rows={summary.agentSkills} />

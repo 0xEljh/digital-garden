@@ -24,8 +24,8 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
 
 1. Prepare a JSON file outside the public directory. Use the following
    example as the shape for one week. Use the same standard list prices
-   across all weeks. The page labels the price source and snapshot date in
-   `components/dashboard/model-story.tsx`. Update that label if you change the basis.
+   across all weeks. If you change the pricing basis, record the new source
+   and snapshot date in step 3 and recalculate all weeks together.
 
    ```json
    {
@@ -71,8 +71,8 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
    rates per million tokens: fresh input, cache reads, cache writes, and output.
    Use zero for a known unused category. Omit runs with unknown costs from
    `pricing`. Use `[]` if none qualify. The importer rounds once per model
-   per week. The page sums known estimates and shows how many completed runs
-   they cover. A dash means unavailable. An idle week costs zero.
+   per week. The page sums known estimates and flags partial timing or
+   pricing coverage. A dash means unavailable. An idle week costs zero.
 
    For the 28 Dec 2026 LiteLLM snapshot, use standard rates without speed,
    context, or extended cache premiums. Include only the main usage of each
@@ -106,7 +106,7 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
      snapshot. Recompute the whole snapshot when it rolls or data changes.
      The page subtracts only returns from within the selected period.
 
-   Use only public names from `lib/dashboard/agents.ts`. Unknown labels and
+   Use only public names from `lib/dashboard/skills.ts`. Unknown labels and
    extra fields fail validation. For each ranking, use `{}` for no recorded
    uses and `null` for missing telemetry. If any reported week has `null`,
    the period shows that ranking as unavailable. You can still select a week
@@ -203,6 +203,7 @@ can have gaps.
 
 Use only names from `lib/dashboard/foreground.json` in `dev_tools_breakdown`
 and `ai_chats_breakdown`. Each entry contains `name` and `seconds`. Shares
-use all Dev time or all AI chat time as the denominator. The home page shows
+use all Dev time or all AI chat time as the denominator. Recap shows the
+top five names in each group for the selection. The home page shows
 the top three in each group for the last completed week. The first request
 after 20 minutes triggers a background refresh.

@@ -1,5 +1,6 @@
 import type { Summary } from "@/lib/dashboard/report";
 import { time, usd } from "./display";
+import recap from "./recap.module.css";
 import styles from "./peak-days.module.css";
 
 type Peak = NonNullable<Summary["peaks"]["time"]>;
@@ -42,19 +43,18 @@ function Metric({ title, peak, format }: {
 }
 
 export function PeakDays({ summary }: { summary: Summary }) {
-  const { peaks, expectedWeeks, seconds, range } = summary;
+  const { peaks, reportedWeeks, expectedWeeks, seconds, range } = summary;
   return <section className={styles.peaks} aria-labelledby="peak-days">
-    <header>
-      <h2 id="peak-days">Peak days</h2>
-      <span>{range} UTC{peaks.weeks > 0 && peaks.weeks < expectedWeeks &&
+    <header className={recap.line}>
+      <h2 id="peak-days" className={recap.usageHeading}>Peak days</h2>
+      <span>{range} UTC{peaks.weeks > 0 && peaks.weeks < reportedWeeks &&
         ` · Daily totals for ${peaks.weeks} of ${expectedWeeks} weeks`}</span>
     </header>
-    {peaks.time ? <>
+    {peaks.time ?
       <div className={styles.pair}>
         <Metric title="Agent hours" peak={peaks.time} format={time} />
         <Metric title="API estimate" peak={peaks.estimate} format={usd} />
       </div>
-      <p>Days go clockwise from the top. Runs count on their UTC completion date.</p>
-    </> : <p>{seconds === 0 ? "No completed runs." : "Daily totals unavailable."}</p>}
+      : <p className={recap.note}>{seconds === 0 ? "No completed runs." : "Daily totals unavailable."}</p>}
   </section>;
 }

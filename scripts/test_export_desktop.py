@@ -174,7 +174,7 @@ class DesktopExport(unittest.TestCase):
 
     def test_competing_tab_conflicts_only_in_the_foreground_browser(self):
         t = "2025-02-02T00:00:00Z"
-        for url in ("https://other.invalid/private", "https://[malformed", "https://t3.chat:bad/"):
+        for url in ("https://other.invalid/private", "https://[malformed", "https://t3.chat:bad/", 123):
             with self.subTest(url=url):
                 result = self.export({
                     "aw-watcher-afk_a": [event(t, 60, status="not-afk")],

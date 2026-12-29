@@ -197,7 +197,7 @@ function WeeklyUsage({ series, active, pinned, inspect, select }: {
   }
   return <div className={styles.weekly} role="group" aria-label="Weekly agent hours and API estimates">
     <div className={styles.line}>
-      <h2>Weekly usage</h2>
+      <h2 className={styles.usageHeading}>Weekly usage</h2>
       <span>{shown.range}</span>
     </div>
     <div className={styles.usagePlot}>
