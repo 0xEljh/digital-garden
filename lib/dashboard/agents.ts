@@ -16,11 +16,13 @@ const skills = [
 export const agentReportVersion = 3;
 
 type Usage = { seconds: number; runs: number; pricedRuns: number; apiMicros: number | null };
+type Day = Usage & { completedRuns: number };
 export type Handoff = { from: Model; to: Model; count: number };
 export type Week = {
   start: string;
   completedRuns: number;
   models: Partial<Record<Model, Usage>>;
+  daily?: Day[];
   handoffs: Handoff[];
   unresolved: number;
   userSkills: Record<string, number> | null;
@@ -83,6 +85,34 @@ function estimate(pricing: unknown) {
   return { pricedRuns, apiMicros: pricedRuns ? Math.round(total) : null };
 }
 
+function parseDaily(value: unknown, usage: Usage[], completedRuns: number): Day[] {
+  if (!Array.isArray(value) || value.length !== 7) throw Error("Expected seven daily totals");
+  const days = value.map(raw => {
+    const d = fields(raw, ["completedRuns", "runs", "seconds", "pricedRuns", "apiMicros"]);
+    const runs = integer(d.runs);
+    const pricedRuns = integer(d.pricedRuns, 0, runs);
+    if ((d.apiMicros === null) !== (pricedRuns === 0)) throw Error("Inconsistent daily pricing coverage");
+    return {
+      completedRuns: integer(d.completedRuns, runs), runs, pricedRuns,
+      seconds: integer(d.seconds, 0, runs ? 1e9 * models.length : 0),
+      apiMicros: d.apiMicros === null ? null : integer(d.apiMicros, 0, 1e12 * models.length),
+    };
+  });
+  if (days.reduce((n, d) => n + d.completedRuns, 0) !== completedRuns) throw Error("Daily completions differ from week");
+  for (const key of ["runs", "seconds", "pricedRuns", "apiMicros"] as const) {
+    const total = (rows: Usage[]) => rows.reduce((n, row) => n + (row[key] ?? 0), 0);
+    if (total(days) !== total(usage)) throw Error(`Daily ${key} differs from week`);
+  }
+  // Fully priced days can draw time only from models with priced runs, and vice versa.
+  const pricedTime = (rows: Usage[], fully: boolean) => rows
+    .filter(row => fully ? row.pricedRuns === row.runs : row.pricedRuns > 0)
+    .reduce((n, row) => n + row.seconds, 0);
+  if (pricedTime(days, true) > pricedTime(usage, false) || pricedTime(usage, true) > pricedTime(days, false)) {
+    throw Error("Daily time conflicts with model pricing coverage");
+  }
+  return days;
+}
+
 export function parseWeeks(input: unknown, format: "public" | "normalized" = "public"): Week[] {
   const { version, weeks } = fields(input, ["version", "weeks"]);
   if (version !== agentReportVersion || !Array.isArray(weeks) || weeks.length < 1 || weeks.length > 12) {
@@ -91,7 +121,7 @@ export function parseWeeks(input: unknown, format: "public" | "normalized" = "pu
   let nextStart: number | undefined;
   const remaining = new Map<string, Record<string, number>>();
   return weeks.map(raw => {
-    const row = fields(raw, ["start", "completedRuns", "models", "handoffs", "unresolved", "userSkills", "agentSkills", "returningAgents"]);
+    const row = fields(raw, ["start", "completedRuns", "models", "daily", "handoffs", "unresolved", "userSkills", "agentSkills", "returningAgents"]);
     const start = dateMs(row.start);
     if (new Date(start).getUTCDay() !== 1 || (nextStart !== undefined && start !== nextStart) ||
         start + 7 * dayMs > Date.now()) throw Error("Expected consecutive, completed Monday–Sunday weeks");
@@ -125,6 +155,7 @@ export function parseWeeks(input: unknown, format: "public" | "normalized" = "pu
       handoffs.push({ from, to, count: integer(pair.count, 1) });
     }
     const measured = Object.values(usage).reduce((n, model) => n + model.runs, 0);
+    const completedRuns = integer(row.completedRuns, measured);
     const agentSkills = skillCounts(row.agentSkills);
     // A thread can have only one predecessor and one successor per skill.
     const incoming = { ...agentSkills };
@@ -142,7 +173,8 @@ export function parseWeeks(input: unknown, format: "public" | "normalized" = "pu
     }
     if (agentSkills) remaining.set(String(row.start), { ...agentSkills });
     return {
-      start: String(row.start), completedRuns: integer(row.completedRuns, measured), models: usage, handoffs,
+      start: String(row.start), completedRuns, models: usage, handoffs,
+      ...(row.daily === undefined ? {} : { daily: parseDaily(row.daily, Object.values(usage), completedRuns) }),
       unresolved: integer(row.unresolved),
       userSkills: skillCounts(row.userSkills),
       agentSkills, returningAgents,

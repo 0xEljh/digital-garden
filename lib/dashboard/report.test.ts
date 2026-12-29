@@ -29,6 +29,77 @@ const weeks = [
   },
 ];
 
+describe("peak days", () => {
+  const idle = { completedRuns: 0, runs: 0, seconds: 0, pricedRuns: 0, apiMicros: null };
+  const monday = { ...usage, completedRuns: 1, seconds: 90000, apiMicros: 50001 };
+  const tuesday = { ...monday, seconds: 60, apiMicros: 50002 };
+  const row = {
+    ...week, completedRuns: 2, handoffs: [],
+    models: { [opus]: { seconds: 90060, runs: 2, pricing: [
+      { runs: 2, tokens: [100003, 0, 0, 0], usdPerMillion: [1, 0, 0, 0] },
+    ] } },
+    daily: [monday, tuesday, idle, idle, idle, idle, idle],
+  };
+  const normalized = (source: unknown) => parseWeeks({ version: 3, weeks: [source] }, "normalized");
+
+  test("imports independent UTC peaks before display rounding and keeps the prior week out of the selection", () => {
+    const [first] = normalized(row);
+    const last = { ...first, start: "2025-01-20", daily: [idle, idle, idle, idle, idle, tuesday, monday] };
+    const input = parseWeeks({ version: 3, weeks: [first, ...weeks.slice(1, 3), last] });
+    const period = report(input, [], "4")!.current;
+    expect(period.peaks).toMatchObject({
+      weeks: 2,
+      time: { date: "30 Dec 2024", value: 90000, ties: 2 },
+      estimate: { date: "31 Dec 2024", value: 50002, ties: 2 },
+    });
+    expect(period.seconds).toBe(180360);
+    const data = report(input, [], "1")!;
+    expect(data.current.peaks).toMatchObject({
+      time: { date: "26 Jan 2025", ties: 1 }, estimate: { date: "25 Jan 2025", ties: 1 },
+    });
+    expect(data.series[0].peaks).toMatchObject({ weeks: 0, time: null, estimate: null });
+  });
+
+  test("idle days and unpriced work cannot win even against a priced zero", () => {
+    const unpriced = { ...monday, pricedRuns: 0, apiMicros: null };
+    const source = { ...row, daily: [idle, unpriced, idle, idle, idle, idle, { ...tuesday, apiMicros: 0 }],
+      models: { [opus]: { seconds: 90060, runs: 2, pricedRuns: 1, apiMicros: 0 } } };
+    const summary = (w: unknown) => report(parseWeeks({ version: 3, weeks: [w] }), [], "1")!.current;
+    expect(summary(source).peaks).toMatchObject({
+      time: { date: "31 Dec 2024" }, estimate: { date: "5 Jan 2025", value: 0, ties: 1 },
+    });
+    expect(summary({ ...source, completedRuns: 1, models: { [opus]: { ...usage, pricedRuns: 0, apiMicros: null } },
+      daily: [{ ...unpriced, seconds: 30 }, ...Array(6).fill(idle)] }).peaks).toMatchObject({
+      time: { value: 30 }, estimate: null,
+    });
+    expect(summary({ ...source, completedRuns: 0, models: {}, daily: Array(7).fill(idle) }).peaks)
+      .toMatchObject({ weeks: 1, time: null, estimate: null });
+  });
+
+  test("daily aggregates must be complete, public and reconcile to the weekly report", () => {
+    for (const daily of [
+      null, row.daily.slice(1), [...row.daily, idle],
+      ...[{ runId: "private" }, { seconds: 89999 }, { completedRuns: 0 }, { runs: 0 },
+        { pricedRuns: 0 }, { apiMicros: 50000 }, { apiMicros: null }, { seconds: 90000.1 },
+      ].map(change => [{ ...monday, ...change }, ...row.daily.slice(1)]),
+      [{ ...monday, seconds: 89999 }, tuesday, { ...idle, seconds: 1 }, ...row.daily.slice(3)],
+    ]) expect(() => normalized({ ...row, daily })).toThrow();
+  });
+
+  test("a priced-only day cannot contain more time than all models with pricing", () => {
+    const models = {
+      [opus]: { ...usage, seconds: 7200, pricedRuns: 0, apiMicros: null },
+      [sol]: { ...usage, seconds: 60, apiMicros: 33 },
+    };
+    const daily = [
+      { ...models[opus], completedRuns: 1, seconds: 60 },
+      { ...models[sol], completedRuns: 1, seconds: 7200 },
+      ...Array(5).fill(idle),
+    ];
+    expect(() => parseWeeks({ version: 3, weeks: [{ ...row, models, daily }] })).toThrow();
+  });
+});
+
 describe("weekly public recap", () => {
   test("counts each primary once in the selection, including returns after a quiet week", () => {
     const rows = weeks.map((w, i) => ({

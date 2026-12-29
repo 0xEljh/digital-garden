@@ -3,6 +3,7 @@ import type { Report, Summary } from "@/lib/dashboard/report";
 import { percent, time } from "./display";
 import { Handoffs } from "./handoffs";
 import { ModelStory } from "./model-story";
+import { PeakDays } from "./peak-days";
 import styles from "./recap.module.css";
 
 function Ranking({ title, rows }: { title: string; rows: Summary["userSkills"] }) {
@@ -80,6 +81,7 @@ export function Recap({ data }: { data: Report }) {
   const summary = pinned === null ? current : series[pinned];
   return <>
     <ModelStory {...{ current, series, initial, pinned, pin }} />
+    {series.some(week => week.reportedWeeks) && <PeakDays summary={summary} />}
     {summary.available && <Handoffs key={summary.range} summary={summary} />}
     {summary.reportedWeeks > 0 &&
       <section className={styles.chapter}>
