@@ -28,25 +28,23 @@ function Ranking({ title, rows }: { title: string; rows: Summary["userSkills"] }
 function Breakdown({ title, total, rows }: {
   title: string; total: number; rows: NonNullable<Summary["activity"]>["tools"];
 }) {
-  const rest = total - rows.reduce((sum, item) => sum + item.seconds, 0);
-  const items = rest > .05 ? [...rows, { name: "Unattributed", seconds: rest }] : rows;
   return <div className={`${styles.ranking} ${styles.breakdown}`}>
     <div className={styles.line}><h2>{title}</h2><span>{time(total)}</span></div>
-    {total ? <ol aria-label={title}>
-      {items.map(({ name, seconds }) => <li key={name}>
+    {total && rows.length ? <ol aria-label={title}>
+      {rows.slice(0, 5).map(({ name, seconds }) => <li key={name}>
         <span>{name}</span>
         <span className={styles.meter}><i style={{ width: `${Math.min(100, 100 * seconds / total)}%` }} /></span>
         <span>{time(seconds)}</span><span>{percent(Math.min(1, seconds / total))}</span>
       </li>)}
-    </ol> : <p className={styles.note}>No recorded time.</p>}
+    </ol> : <p className={styles.note}>{total ? "Breakdown unavailable." : "No recorded time."}</p>}
   </div>;
 }
 
-function Activity({ activity, weeks }: { activity: Summary["activity"]; weeks: number }) {
+function Activity({ activity }: { activity: Summary["activity"] }) {
   return <section className={styles.chapter}>
     <div className={styles.line}>
       <h2>active time</h2>
-      {activity && <span>Desktop + phone · {time(activity.seconds)}</span>}
+      {activity && <span>{time(activity.seconds)}</span>}
     </div>
     {activity ? <>
       <div className={styles.rail} aria-hidden="true">
@@ -59,12 +57,6 @@ function Activity({ activity, weeks }: { activity: Summary["activity"]; weeks: n
           </span></dd>
         </div>)}
       </dl>
-      <p className={styles.note}>
-        Recorded on {activity.days} of {7 * weeks} days.
-        {activity.partialDays > 0 && ` Only one source recorded activity on ${activity.partialDays} ${activity.partialDays === 1 ? "day" : "days"}.`}{" "}
-        I combine ActivityWatch with estimated phone use. Overlap counts once, up to 60 minutes an hour.
-        Conflicting categories count as Other active. Design includes AI chat. Agent time is separate.
-      </p>
       <div className={styles.pair}>
         <Breakdown title="dev tools" rows={activity.tools} total={activity.devSeconds} />
         <Breakdown title="AI chat" rows={activity.chats} total={activity.chatSeconds} />
@@ -100,6 +92,6 @@ export function Recap({ data }: { data: Report }) {
         </p>
       </section>
     }
-    <Activity activity={summary.activity} weeks={pinned === null ? data.period : 1} />
+    <Activity activity={summary.activity} />
   </>;
 }

@@ -66,8 +66,6 @@ export const DashboardPreview = ({ analyticsData: analytics }: DashboardPreviewP
         {analytics && (
           <Text fontSize="xs" fontFamily="mono" color="text.meta">
             week ending {analytics.weekEnding} UTC
-            <br />desktop + estimated phone use
-            {analytics.partialDays > 0 && ` · ${analytics.partialDays} partial`}
           </Text>
         )}
 
