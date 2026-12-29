@@ -148,7 +148,12 @@ export function compile(markdown: string): Entry {
     check(lines[line - 1]?.trim() === "```garden" && lines[last - 1]?.trim() === "```",
       `line ${line}: open a figure with \`\`\`garden and close it with \`\`\` on a separate line`);
     check(++figures <= 16, `line ${line}: use at most 16 figures`);
-    return { figure: validateFigure(fields(node.value, line + 1)) };
+    const data = fields(node.value, line + 1);
+    try {
+      return { figure: validateFigure(data) };
+    } catch (error) {
+      throw new Error(`line ${line}: ${error instanceof Error ? error.message : "check the figure fields"}`);
+    }
   });
   check(nodes.some(node => node.type === "paragraph"), "body: include a paragraph explaining the figure");
   check(figures, "body: include at least one ```garden figure (see --figures)");
