@@ -154,7 +154,7 @@
       "models": {"Claude Opus 5.5":{"seconds":19680,"runs":25,"pricedRuns":25,"apiMicros":15100000},"GPT-6.3 Astra":{"seconds":61560,"runs":57,"pricedRuns":57,"apiMicros":42100000},"Gemini 4 Neon":{"seconds":27180,"runs":41,"pricedRuns":41,"apiMicros":9280000},"GPT-6.1 Sol":{"seconds":6780,"runs":12,"pricedRuns":12,"apiMicros":3550000}},
       "handoffs": [{"from":"GPT-6.3 Astra","to":"Gemini 4 Neon","count":26},{"from":"GPT-6.3 Astra","to":"Claude Opus 5.5","count":12},{"from":"Claude Opus 5.5","to":"Gemini 4 Neon","count":7},{"from":"GPT-6.3 Astra","to":"GPT-6.1 Sol","count":7},{"from":"Claude Opus 5.5","to":"GPT-6.3 Astra","count":4},{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":2},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":1},{"from":"GPT-6.1 Sol","to":"Gemini 4 Neon","count":1},{"from":"Gemini 4 Neon","to":"GPT-6.1 Sol","count":1}],
       "unresolved": 3,
-      "agentSkills": {"browser-qa":19,"technical-writing":9,"find-docs":8,"design-docs":7,"design-review":6,"research":5},
+      "agentSkills": {"browser-qa":19,"technical-writing":9,"find-docs":8,"design-docs":7,"design-review":6,"research":5,"tinycharts":1,"wizard":1},
       "userSkills": {"research":8,"technical-writing":3,"design-docs":2,"design-review":1,"high-standards":1,"pr":3,"statechart":2}
     }
   ]

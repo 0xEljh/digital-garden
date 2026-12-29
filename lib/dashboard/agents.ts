@@ -1,3 +1,5 @@
+import { skillNames } from "./skills";
+
 // Only reviewed, public names can reach the chart, rankings or page props.
 export const models = [
   "Claude Opus 5.5", "Claude Opus 5.6", "Claude Fable 5.1", "Claude Fable 5.2",
@@ -6,13 +8,6 @@ export const models = [
   "GPT-6 Sol", "GPT-6.1 Sol", "GPT-6.2 Sol", "GPT-6 Astra", "GPT-6.2 Astra", "GPT-6.3 Astra",
 ] as const;
 export type Model = typeof models[number];
-const skills = [
-  "address-feedback", "browser-qa", "cleanup-basic", "colorfigures", "delicate",
-  "design-docs", "design-review", "designing-deep-modules", "find-docs",
-  "github-attachments", "github-cli", "high-standards", "implementation-review",
-  "minicharts", "pr", "research", "retro", "splice", "splice-pr", "statechart",
-  "technical-writing", "tinycharts", "wizard", "writing-for-agents",
-];
 export const agentReportVersion = 3;
 
 type Usage = { seconds: number; runs: number; pricedRuns: number; apiMicros: number | null };
@@ -54,7 +49,7 @@ function integer(value: unknown, min = 0, max = 1e9) {
 
 function skillCounts(value: unknown) {
   if (value === null) return null;
-  return Object.fromEntries(Object.entries(fields(value, skills))
+  return Object.fromEntries(Object.entries(fields(value, skillNames))
     .map(([name, count]) => [name, integer(count)]));
 }
 
