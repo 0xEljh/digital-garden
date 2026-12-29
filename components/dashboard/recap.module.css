@@ -310,7 +310,6 @@
   margin-top: .5rem;
 }
 .caption p { font: 400 1.125rem/1.4 var(--body); }
-.caption + .note { margin-top: .25rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8%; }
 .ranking ol { padding: 0; margin: 1rem 0 0; list-style: none; }
 .ranking li {

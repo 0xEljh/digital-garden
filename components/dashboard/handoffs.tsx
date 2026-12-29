@@ -134,6 +134,5 @@ export function Handoffs({ summary }: { summary: Summary }) {
         </button>
       </div>
     </>}
-    <p className={styles.note}>Both sides count the same confirmed tasks. Unresolved handoffs are excluded.</p>
   </section>;
 }
