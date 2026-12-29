@@ -206,25 +206,65 @@
 .controls button:enabled:not([aria-disabled="true"]):is(:hover, :focus-visible) { background: var(--panel); }
 .totals small { display: block; color: var(--muted); font: 44 .8125rem/1.55 var(--mono); }
 .notes { margin-top: 1rem; }
+.notes:empty { display: none; }
 .notes, .note { color: var(--muted); font-size: .8125rem; }
 .weekly { margin-top: 2rem; }
-.weekly .line { font-size: .8125rem; }
 .weekly h2 { font-size: 1.375rem; }
-.weekly button {
-  display: grid;
-  grid-template-columns: 7ch 1fr 9ch 1fr 10ch;
-  gap: .75rem;
-  align-items: center;
-  width: 100%;
-  min-height: 2.75rem;
-  border-bottom: 1px solid var(--edge);
-  text-align: right;
+.usagePlot {
+  --gutter: 14rem;
+  --end: 2rem;
+  position: relative;
+  margin: .875rem var(--end) 0 var(--gutter);
+  padding-bottom: 2.75rem;
 }
-.weekly button > :first-child { text-align: left; color: var(--muted); }
-.weekly button:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--panel); }
-.weekly button[aria-pressed="true"] > :first-child { color: var(--bright); }
-.weekly .meter:nth-child(4) i { background: var(--astra); }
-.weekly .meter:empty { background: transparent; }
+.hours { color: var(--bright); }
+.cost { color: var(--astra); margin-top: 2.25rem; }
+.usagePlot > div > span {
+  position: absolute;
+  left: calc(-1 * var(--gutter));
+  align-content: center;
+  height: 6rem;
+  font-size: .8125rem;
+}
+.usagePlot strong { display: block; font: 66 1.25rem/1.5 var(--mono); }
+.usageLine {
+  display: block;
+  width: 100%;
+  height: 6rem;
+  overflow: visible;
+}
+.usageLine text { font-size: .75rem; fill: var(--muted); }
+.weekTargets {
+  position: absolute;
+  inset: 0 calc(-1 * var(--end));
+  display: flex;
+}
+.weekTargets button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: .8125rem;
+}
+/* Half-width end cells keep the hit boundaries halfway between samples. */
+.weekTargets button:first-child:not(:only-child) { flex: .5; padding-left: var(--end); }
+.weekTargets button:last-child:not(:only-child) { flex: .5; padding-right: var(--end); }
+.weekTargets span {
+  position: absolute;
+  bottom: .5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: .125rem .25rem;
+}
+.weekTargets button:first-child:not(:only-child) span { left: var(--end); }
+.weekTargets button:last-child:not(:only-child) span { left: calc(100% - var(--end)); }
+.weekTargets [data-active="true"] span { color: var(--text); background: var(--panel); }
+.weekTargets [aria-pressed="true"] span { color: var(--page); background: var(--text); }
+@media (max-width: 62rem) {
+  .weekTargets[data-weeks="12"] button:not(:nth-child(4n+1), :last-child, [data-active="true"]) span,
+  .weekTargets[data-weeks="12"] button[data-near="true"]:not([data-active="true"]) span { display: none; }
+}
 
 .chapter {
   margin-top: 2.5rem;
@@ -317,8 +357,27 @@
   .breakdown li { font-size: .8125rem; gap: .25rem; }
 }
 @media (max-width: 42rem) {
-  .weekly button { font-size: .8125rem; gap: .375rem; }
-  .weekly .line { margin-bottom: .5rem; }
+  .usagePlot {
+    --gutter: 4rem;
+    margin-top: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hours, .cost { display: contents; }
+  .usagePlot > div > span {
+    position: static;
+    grid-row: 1;
+    width: max-content;
+    margin-bottom: 1rem;
+    height: auto;
+  }
+  .hours > span { margin-left: calc(-1 * var(--gutter)); }
+  .cost > span { margin-right: calc(-1 * var(--end)); justify-self: end; text-align: right; }
+  .usagePlot strong { font-size: 1rem; }
+  .usageLine { grid-column: 1 / -1; }
+  .cost .usageLine { margin-top: 2.25rem; }
+  .weekTargets { grid-row: 2 / 4; bottom: -2.75rem; }
+  .weekTargets button { font-size: .75rem; }
   .head { padding-bottom: 1rem; }
   .head nav { border-bottom: none; }
   .head a { padding-inline: .75rem; }
@@ -381,7 +440,7 @@
   .caption { gap: 0; }
 }
 @media (max-width: 23.5rem) {
-  .weekly button { font-size: .75rem; gap: .25rem; }
+  .weekTargets[data-weeks="12"] button:nth-child(9):not([data-active="true"]) span { display: none; }
   .graphic[data-weeks="12"] .tick[data-distance="3"] :is(.week, .point) { display: none; }
   .instruct { display: none; }
   .totals { font-size: 1rem; }
