@@ -19,17 +19,17 @@ EXCLUDED_APPS = {"lock"}
 AI_CHAT_APPS = {"chat"}
 PLANNING_APPS = {"plan"}
 TERMINAL_APPS = {"shell"}
-CODING_APPS = {"editor"}
+CODING_APPS = {"editor", "t3 code", "t3 code (alpha)"}
 normalize_app_name = str.lower
 extract_host_from_bucket = lambda bucket: bucket.split("_", 1)[1]
-match_ai_chat_site = lambda domain: "Claude" if domain == "chat.invalid" else None
+match_ai_chat_site = {"chat.invalid": "Claude", "t3.chat": "T3"}.get
 ai_chat_app_display_name = lambda app: "ChatGPT"
-coding_app_display_name = lambda app: "Editor"
+coding_app_display_name = lambda app: "Editor" if app == "editor" else "T3 Code"
 detect_terminal_tool = lambda title: None
 PHONE_PLANNING_APPS = set()
-phone_app_category = lambda app: "coding" if app == "GitHub" else None
+phone_app_category = lambda app: "coding" if app == "GitHub" or app.lower() in CODING_APPS else None
 get_planning_site_name = lambda url: url == "https://plan.invalid"
-get_browser_dev_tool_name = lambda url, title: "T3 Code" if title == "private editor" else None
+get_browser_dev_tool_name = lambda url, title: "T3 Code" if url.startswith("https://code.invalid:9443/") else None
 
 def get_event_time_range(event):
     start = datetime.fromisoformat(event["timestamp"])
@@ -155,12 +155,12 @@ class DesktopExport(unittest.TestCase):
                 ],
                 "aw-watcher-web-firefox_a": [
                     event(t, 10, url="https://chat.invalid/private"),
-                    event("2025-02-02T00:00:10Z", 10, title="private editor"),
+                    event("2025-02-02T00:00:10Z", 10, url="https://code.invalid:9443/private"),
                     event("2025-02-02T00:00:20Z", 10, url="https://plan.invalid"),
                     event("2025-02-02T00:00:40Z", 20, url="https://chat.invalid"),
                 ],
-                "aw-watcher-web_b": [event(t, 60, url="https://chat.invalid")],
-                "aw-watcher-web-chrome_a": [event(t, 60, title="private editor")],
+                "aw-watcher-web-firefox_b": [event(t, 60, url="https://chat.invalid")],
+                "aw-watcher-web-chrome_a": [event(t, 60, url="https://code.invalid:9443/private")],
             }
         )
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -171,6 +171,40 @@ class DesktopExport(unittest.TestCase):
             ],
         )
         self.assertNotIn("private", result.stdout + result.stderr)
+
+    def test_competing_tab_conflicts_only_in_the_foreground_browser(self):
+        t = "2025-02-02T00:00:00Z"
+        for url in ("https://other.invalid/private", "https://[malformed", "https://t3.chat:bad/"):
+            with self.subTest(url=url):
+                result = self.export({
+                    "aw-watcher-afk_a": [event(t, 60, status="not-afk")],
+                    "aw-watcher-window_a": [event(t, 60, app="Zen")],
+                    "aw-watcher-web-firefox_a": [
+                        event(t, 40, url="https://code.invalid:9443/private/thread"),
+                        event(t, 10, url=url),
+                        event("2025-02-02T00:00:40Z", 20, url="https://t3.chat/"),
+                    ],
+                    "aw-watcher-web-chrome_a": [event(t, 60, url=url)],
+                })
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(self.output.read_text())["daily"],
+                                 [row("2025-02-02", 30, 20, 20, 60, "T3 Code", "T3")])
+
+    def test_phone_chrome_ends_t3_app_even_after_web_app_launch(self):
+        with sqlite3.connect(self.root / "phone.db") as db:
+            db.executemany("INSERT INTO life_events VALUES ('phone', ?, 'app_foreground', ?)", [
+                (f"2025-02-02T00:00:{second:02}Z", json.dumps({"app": app, "package": package}))
+                for second, app, package in [
+                    (0, "T3 Code (Alpha)", "org.chromium.webapk.example"),
+                    (1, "Chrome", "com.android.chrome"),
+                    (40, "T3 Code", "org.chromium.webapk.example"),
+                    (50, "Launcher", "launcher"),
+                ]
+            ])
+        result = self.export({})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.output.read_text())["daily"],
+                         [row("2025-02-02", 11, 0, 0, 50, "T3 Code")])
 
     def test_phone_union_across_hour_and_week_with_conflicting_categories(self):
         with sqlite3.connect(self.root / "phone.db") as db:
@@ -262,6 +296,22 @@ class DesktopExport(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertNotIn("private", result.stdout + result.stderr)
                 self.assertEqual(self.output.read_text(), "previous")
+
+    def test_classifier_failure_is_not_an_unrelated_tab(self):
+        self.output.parent.mkdir()
+        self.output.write_text("previous")
+        (self.root / "aw_common.py").write_text(COMMON + """
+def get_browser_dev_tool_name(url, title):
+    raise ValueError("private classifier failure")
+""")
+        result = self.export({
+            "aw-watcher-web-firefox_a": [
+                event("2025-02-02T00:00:00Z", 10, url="https://code.invalid:9443/private"),
+            ]
+        })
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("private", result.stdout + result.stderr)
+        self.assertEqual(self.output.read_text(), "previous")
 
     def test_failed_replace_cleans_up_private_temporary_file(self):
         self.output.mkdir(parents=True)

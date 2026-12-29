@@ -184,9 +184,16 @@ use a different time zone.
 
 Desktop time requires a foreground window and a non-away interval on the
 same host. Web activity also requires the matching browser family in front.
+For example, Zen uses the Firefox watcher. If that watcher reports both a
+known tool and an unrelated or unreadable tab, the overlap counts as Other active.
+An allowlisted T3 Code site counts as Dev. `t3.chat` counts as AI chat in Design.
+
 Phone time runs from a foreground event to the next event, up to one hour.
 For the last event in a day's query, use the end of its clock hour.
 System and launcher events end the previous app without adding time.
+Both `T3 Code` and `T3 Code (Alpha)` count as Dev. If the phone switches to
+Chrome, the T3 Code interval ends. Phone app events identify no tab, so even
+Chrome time immediately after a web app launch counts as Other active.
 
 Count overlapping intervals once across all devices. This limits each hour
 to 60 minutes. Conflicting categories count as Other active. Design includes
