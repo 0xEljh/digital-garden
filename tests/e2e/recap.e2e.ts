@@ -39,6 +39,25 @@ test("weekly usage lines select the same week as the rankings and tools", async 
   await expect(page.getByRole("list", { name: "dev tools" })).toContainText("T3 Code");
 });
 
+test.describe("mixed mouse and touch input", () => {
+  test.use({ hasTouch: true });
+
+  test("touch selection overrides a stationary weekly usage preview", async ({ page }) => {
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 1800 });
+    await page.goto("/dashboard?weeks=4");
+    const usage = page.getByRole("group", { name: "Weekly agent hours and API estimates" });
+    await usage.getByRole("button", { name: /7 Dec–13 Dec/ }).hover();
+    await expect(usage.getByText("$58.65")).toBeVisible();
+    await page.getByRole("slider").tap({ position: { x: 2, y: 50 } });
+    await expect(usage.getByRole("button", { pressed: true })).toHaveAccessibleName(/23 Nov–29 Nov/);
+    await expect(usage.getByText("$43.06")).toBeVisible();
+    await usage.getByRole("button", { name: /7 Dec–13 Dec/ }).hover();
+    await expect(usage.getByText("$58.65")).toBeVisible();
+    await page.getByRole("button", { name: /^Showing / }).tap();
+    await expect(usage.getByText("$70.03")).toBeVisible();
+  });
+});
+
 test("skill rankings follow the selected week independently", async ({ page }) => {
   await page.goto("/dashboard?weeks=4");
   const user = page.getByRole("list", { name: "user-invoked skills" }).getByRole("listitem").first();

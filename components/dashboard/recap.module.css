@@ -328,9 +328,8 @@
   text-decoration-color: var(--muted);
   text-underline-offset: .2em;
 }
-span.skill { cursor: help; text-decoration-style: dotted; }
+button.skill { text-align: start; text-decoration-style: dotted; }
 .skill:is(:hover, :focus-visible) { color: var(--bright); text-decoration-color: currentColor; }
-span.skill:focus-visible { outline: 2px solid var(--bright); outline-offset: 3px; }
 .breakdown { margin-top: 1.75rem; }
 .breakdown li {
   grid-template-columns: 13ch minmax(0, 1fr) 8ch 7ch;

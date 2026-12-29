@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("both rankings link to pinned skill files and explain expanded entries", async ({ page }) => {
+test("both rankings link to pinned skill files and explain expanded entries", async ({ page, isMobile }) => {
   await page.goto("/dashboard?weeks=4");
   const tip = page.getByRole("tooltip");
   for (const kind of ["user", "agent"]) {
@@ -34,6 +34,13 @@ test("both rankings link to pinned skill files and explain expanded entries", as
   await page.getByRole("button", { name: "Show all agent-invoked skills" }).click();
   const unavailable = page.getByText("tinycharts", { exact: true });
   await unavailable.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+  if (isMobile) {
+    await unavailable.tap();
+    await expect(tip).toContainText("No public source available.");
+    await page.getByRole("heading", { name: "agent-invoked skills" }).tap();
+    await expect(tip).toBeHidden();
+    await unavailable.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+  }
   const before = await page.evaluate(() => window.scrollY);
   await unavailable.hover();
   await expect(tip).toContainText("No public source available.");

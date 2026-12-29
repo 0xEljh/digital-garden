@@ -263,7 +263,10 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
     if (pinned === null) pin(direction === 1 ? 0 : series.length - 1);
     else pin((pinned + direction + series.length) % series.length);
   }
-  return <section className={styles.story} onKeyDown={e => {
+  // A tap can select a different week without moving the mouse off the usage plot.
+  return <section className={styles.story} onPointerDownCapture={e => {
+    if (e.pointerType !== "mouse") inspectUsage(null);
+  }} onKeyDown={e => {
     inspectUsage(null);
     if (e.key === "Escape") reset();
   }}>

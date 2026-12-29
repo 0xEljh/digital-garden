@@ -10,8 +10,11 @@ import styles from "./recap.module.css";
 
 function SkillName({ name }: { name: string }) {
   const { href, description } = skillInfo(name);
+  const [open, setOpen] = useState(false);
   return <Tooltip
     content={href ? description : `${description} No public source available.`}
+    open={href ? undefined : open} closeOnClick={!!href}
+    onOpenChange={href ? undefined : details => setOpen(details.open)}
     openDelay={200} interactive closeOnScroll={false}
     positioning={{ placement: "right", flip: false, overflowPadding: 12, hideWhenDetached: true }}
     contentProps={{
@@ -22,7 +25,7 @@ function SkillName({ name }: { name: string }) {
   >
     {href
       ? <a className={styles.skill} href={href}>{name}</a>
-      : <span className={styles.skill} tabIndex={0}>{name}</span>}
+      : <button type="button" className={styles.skill} onClick={() => setOpen(true)}>{name}</button>}
   </Tooltip>;
 }
 
