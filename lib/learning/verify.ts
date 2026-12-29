@@ -3,6 +3,9 @@ import { decodeUtf8, MAX_PAGE, type Receipt } from "./protocol";
 
 type Address = Pick<Receipt, "slug" | "revision">;
 
+// Only report locally generated diagnostics, never response content or fetch errors.
+export class VerificationError extends Error {}
+
 // Inspect the actual server-rendered elements, not strings inside scripts,
 // prose or other entries. The same check runs before switching generations.
 export function addresses(html: string, tag: "article" | "a") {
@@ -14,7 +17,7 @@ export function addresses(html: string, tag: "article" | "a") {
       if (slug) {
         const revision = attr("data-revision");
         if (!revision || found.has(slug) || (tag === "a" && attr("href") !== `/learning/${slug}`)) {
-          throw Error("Invalid Learning log revision marker.");
+          throw new VerificationError("Invalid Learning log revision marker.");
         }
         found.set(slug, revision);
       }
@@ -30,7 +33,14 @@ async function readPage(url: string) {
     redirect: "error", cache: "no-store", headers: { "Cache-Control": "no-cache" },
     signal: AbortSignal.timeout(10_000),
   });
-  if (response.status !== 200 || !response.body) throw Error("Page unavailable.");
+  // Accept parameters, but not a second media type folded into the header.
+  const type = response.headers.get("Content-Type") ?? "";
+  if (response.status !== 200 || !/^text\/html[ \t]*(?:;[^,]*)?$/i.test(type)) {
+    await response.body?.cancel();
+    if (response.status !== 200) throw new VerificationError(`Expected HTTP 200, got ${response.status}.`);
+    throw new VerificationError("Expected Content-Type: text/html.");
+  }
+  if (!response.body) throw new VerificationError("Empty response.");
   const chunks: Uint8Array[] = [];
   let size = 0;
   const reader = response.body.getReader();
@@ -40,7 +50,7 @@ async function readPage(url: string) {
     size += value.length;
     if (size > MAX_PAGE) {
       await reader.cancel();
-      throw Error("Page too large.");
+      throw new VerificationError("Page too large.");
     }
     chunks.push(value);
   }
@@ -49,9 +59,20 @@ async function readPage(url: string) {
 
 export async function verify(origin: string, { slug, revision }: Address) {
   const index = `${origin}/learning`;
-  const [page, list] = await Promise.all([readPage(`${index}/${slug}`), readPage(index)]);
-  const detail = addresses(page, "article");
-  if (detail.size !== 1 || detail.get(slug) !== revision || addresses(list, "a").get(slug) !== revision) {
-    throw Error("The index and detail do not both show this revision.");
+  async function check(view: "detail" | "index") {
+    const detail = view === "detail";
+    try {
+      const page = await readPage(detail ? `${index}/${slug}` : index);
+      const markers = addresses(page, detail ? "article" : "a");
+      if ((detail && markers.size !== 1) || markers.get(slug) !== revision) {
+        return `${view}: Missing or different revision.`;
+      }
+    } catch (error) {
+      const reason = error instanceof VerificationError ? error.message
+        : "Could not read the page. Check connectivity, redirects and UTF-8 encoding.";
+      return `${view}: ${reason}`;
+    }
   }
+  const failures = (await Promise.all([check("detail"), check("index")])).filter(Boolean);
+  if (failures.length) throw new VerificationError(failures.join(" "));
 }

@@ -10,7 +10,7 @@ import {
   type Publication, type Receipt, type Target,
 } from "../lib/learning/protocol";
 import { registry } from "../lib/learning/registry";
-import { verify } from "../lib/learning/verify";
+import { VerificationError, verify } from "../lib/learning/verify";
 
 const usage = `garden-cat --figures
 garden-cat FILE.md --dry-run
@@ -104,14 +104,17 @@ async function main() {
   const receipt = send(publication({
     format: FORMAT, operation: "publish", target, markdown, replace: values.replace,
   }, target), entry.slug);
+  const url = `${base}${route}`;
   try {
     await verify(base, receipt);
-  } catch {
+  } catch (error) {
     process.exitCode = 1;
-    const message = "Committed but not verified. Check both pages for an outage or a newer revision.";
-    return print(`${message}\n${JSON.stringify(receipt)}`, { ...receipt, verified: false, message });
+    const indexUrl = `${base}/learning`;
+    const reason = error instanceof VerificationError ? error.message : "Check both pages.";
+    const message = `Committed but not verified. ${reason}`;
+    return print(`${message}\n${url}\n${indexUrl}\n${JSON.stringify(receipt)}`,
+      { ...receipt, verified: false, message, url, indexUrl });
   }
-  const url = `${base}${route}`;
   print(`${url}\n${receipt.result} · ${receipt.revision}`, { ...receipt, url, verified: true });
 }
 
