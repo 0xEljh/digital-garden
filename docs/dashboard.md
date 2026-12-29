@@ -192,8 +192,18 @@ Phone time runs from a foreground event to the next event, up to one hour.
 For the last event in a day's query, use the end of its clock hour.
 System and launcher events end the previous app without adding time.
 Both `T3 Code` and `T3 Code (Alpha)` count as Dev. If the phone switches to
-Chrome, the T3 Code interval ends. Phone app events identify no tab, so even
-Chrome time immediately after a web app launch counts as Other active.
+Chrome, the T3 Code interval ends. Chrome alone counts as Other active.
+
+To replay a historical correction, keep a private `t3-history.json` beside
+the output file. Set `intervals` to sorted, non-overlapping pairs of timestamps
+like `["2025-02-02T23:59:55Z", "2025-02-03T00:00:30Z"]`. Use `Z` or an
+offset like `+08:00` and at most six fractional digits for seconds.
+Each pair includes its start and excludes its end.
+Set `share` to the fraction of eligible time to move from Other active to
+T3 Code (greater than zero and at most one). Only phone Chrome time inside
+those intervals qualifies. Any desktop reporting non-away rules it out.
+The exporter creates no new windows. To export measured time alone, write
+the report to a directory without this file.
 
 Count overlapping intervals once across all devices. This limits each hour
 to 60 minutes. Conflicting categories count as Other active. Design includes

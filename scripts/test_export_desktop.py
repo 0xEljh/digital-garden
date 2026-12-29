@@ -206,6 +206,64 @@ class DesktopExport(unittest.TestCase):
         self.assertEqual(json.loads(self.output.read_text())["daily"],
                          [row("2025-02-02", 11, 0, 0, 50, "T3 Code")])
 
+    def test_private_history_only_reassigns_uncontested_phone_chrome(self):
+        self.output.parent.mkdir()
+        (self.output.parent / "t3-history.json").write_text(json.dumps({
+            "share": 0.8,
+            "intervals": [["2025-02-03T07:59:55+08:00", "2025-02-03T00:00:30Z"]],
+        }))
+        with sqlite3.connect(self.root / "phone.db") as db:
+            db.executemany("INSERT INTO life_events VALUES ('phone', ?, 'app_foreground', ?)", [
+                (f"2025-02-{stamp}Z", json.dumps({"app": app}))
+                for stamp, app in [
+                    ("02T23:59:50", "Chrome"), ("03T00:00:10", "T3 Code"),
+                    ("03T00:00:12", "Other"), ("03T00:00:20", "Chrome"),
+                    ("03T00:00:40", "Launcher"),
+                ]
+            ])
+        result = self.export({
+            "aw-watcher-afk_a": [event("2025-02-03T00:00:05Z", 5, status="not-afk")],
+        })
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.output.read_text()), {
+            "version": 2, "timezone": "UTC", "through": "2025-03-31",
+            "daily": [
+                row("2025-02-02", 4, 0, 0, 10, "T3 Code"),
+                row("2025-02-03", 14, 0, 0, 40, "T3 Code"),
+            ],
+        })
+
+    def test_invalid_history_preserves_previous_report(self):
+        self.output.parent.mkdir()
+        self.output.write_text("previous")
+        interval = ["2025-02-02T00:00:00Z", "2025-02-02T00:00:05Z"]
+        for share, intervals in [
+            (1.1, [interval]), (0.8, [interval, interval]),
+            (1, [dict.fromkeys(interval, False)]),
+            (1, [[interval[0].replace("T", "!"), interval[1]]]),
+            (1, [[interval[0].replace("Z", "+00:60"), interval[1]]]),
+        ]:
+            (self.output.parent / "t3-history.json").write_text(json.dumps({
+                "share": share, "intervals": intervals,
+            }))
+            result = self.export({})
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(self.output.read_text(), "previous")
+
+    def test_history_cannot_change_rounding_of_unrelated_time(self):
+        with sqlite3.connect(self.root / "phone.db") as db:
+            db.executemany("INSERT INTO life_events VALUES ('phone', ?, 'app_foreground', ?)", [
+                ("2025-02-04T00:00:00Z", '{"app":"chat"}'),
+                ("2025-02-04T00:00:01.003500Z", '{"app":"Launcher"}'),
+            ])
+        self.assertEqual(self.export({}).returncode, 0)
+        measured = self.output.read_bytes()
+        (self.output.parent / "t3-history.json").write_text(json.dumps({
+            "share": 1, "intervals": [["2025-02-04T00:00:00.250Z", "2025-02-04T00:00:10Z"]],
+        }))
+        self.assertEqual(self.export({}).returncode, 0)
+        self.assertEqual(self.output.read_bytes(), measured)
+
     def test_phone_union_across_hour_and_week_with_conflicting_categories(self):
         with sqlite3.connect(self.root / "phone.db") as db:
             db.executemany("INSERT INTO life_events VALUES ('phone', ?, ?, ?)", [

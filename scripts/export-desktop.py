@@ -8,8 +8,10 @@ import argparse
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from contextlib import closing, redirect_stderr, redirect_stdout
 from datetime import UTC, date, datetime, time, timedelta
@@ -21,6 +23,7 @@ from urllib.parse import urlparse
 DAY = timedelta(days=1)
 WEEK = 7 * DAY
 HOUR = timedelta(hours=1)
+PHONE_CHROME = ("other", None, "chrome")
 LABELS = json.loads((Path(__file__).resolve().parents[1] / "lib/dashboard/foreground.json").read_text())
 BROWSERS = {
     "chrome",
@@ -164,7 +167,9 @@ def phone_intervals(aw, db, begin):
         start, end = max(begin, start), min(stop, end)
         if start >= end:
             continue
-        if app in aw.AI_CHAT_APPS or app in aw.PHONE_PLANNING_APPS:
+        if app == "chrome":
+            yield start, end, PHONE_CHROME
+        elif app in aw.AI_CHAT_APPS or app in aw.PHONE_PLANNING_APPS:
             yield start, end, ("chat", aw.ai_chat_app_display_name(app), None)
         else:
             category = aw.phone_app_category(data["app"])
@@ -175,7 +180,45 @@ def phone_intervals(aw, db, begin):
                 yield start, end, ("plan" if category == "planning" else "other", None, None)
 
 
-def reduce_week(aw, load, begin, db):
+def history_stamp(value):
+    # fromisoformat also accepts arbitrary separators and normalizes +00:60.
+    if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:[0-5]\d)", value):
+        raise ValueError
+    return datetime.fromisoformat(value).astimezone(UTC)
+
+
+def read_history(path):
+    """Read a frozen set of disjoint half-open windows, never infer new ones."""
+    try:
+        raw = json.loads(path.read_text())
+    except FileNotFoundError:
+        return (), 0
+    share = raw["share"]
+    if type(share) not in (float, int) or not 0 < share <= 1 or not isinstance(raw["intervals"], list):
+        raise ValueError
+    edges = []
+    for pair in raw["intervals"]:
+        if not isinstance(pair, list) or len(pair) != 2:
+            raise ValueError
+        a, b = map(history_stamp, pair)
+        if a >= b or (edges and a < edges[-1]):
+            raise ValueError
+        edges.extend((a, b))
+    return edges, share
+
+
+def historical_seconds(history, start, end):
+    edges, share = history
+    # Skip pairs ending at or before start. Never split a measured span.
+    i = bisect_right(edges, start) // 2 * 2
+    overlap = timedelta()
+    while i < len(edges) and edges[i] < end:
+        overlap += min(end, edges[i + 1]) - max(start, edges[i])
+        i += 2
+    return overlap.total_seconds() * share
+
+
+def reduce_week(aw, load, begin, db, history):
     stop = begin + WEEK
     # Pad the host's date query for sessions crossing midnight, then clip in UTC.
     table = load((begin - 2 * DAY).date(), (stop + DAY).date())
@@ -203,6 +246,7 @@ def reduce_week(aw, load, begin, db):
 
     # Sweep disjoint spans, including at UTC midnight. Each instant counts once.
     boundaries = {begin + n * DAY for n in range(8)}
+    estimates = Counter()
     state = defaultdict(Counter)
     phone = Counter()
     sources = defaultdict(set)
@@ -223,6 +267,10 @@ def reduce_week(aw, load, begin, db):
         if categories:
             category, name = active_category(categories)
             duration = (end - start).total_seconds()
+            # A historical window is not itself foreground evidence. Even an
+            # awake desktop with no identified foreground app vetoes the estimate.
+            if phone[PHONE_CHROME] and not any(host["awake", None, None] for host in state.values()):
+                estimates[start.date()] += historical_seconds(history, start, end)
             days[start.date()][category] += duration
             if name:
                 details[start.date(), category][name] += duration
@@ -234,8 +282,10 @@ def reduce_week(aw, load, begin, db):
                 for name, seconds in sorted(details[day, category].items())
             ]
 
+        if estimates[day]:
+            details[day, "dev"]["T3 Code"] += estimates[day]
         totals = {
-            "dev_time": counts["dev"],
+            "dev_time": counts["dev"] + estimates[day],
             "planning_time": counts["plan"] + counts["chat"],
             "ai_chat_time": counts["chat"],
             "total_active_time": sum(counts.values()),
@@ -251,7 +301,7 @@ def reduce_week(aw, load, begin, db):
         }
 
 
-def read_activity(scripts, through, phone_db):
+def read_activity(scripts, through, phone_db, history):
     for name in ("aw_common.py", "aw_analytics_export.py"):
         if not (scripts / name).is_file():
             raise FileNotFoundError
@@ -269,7 +319,7 @@ def read_activity(scripts, through, phone_db):
         return [
             row
             for weeks_ago in range(12, 0, -1)
-            for row in reduce_week(aw, load_aw_data_for_date_range, end - weeks_ago * WEEK, db)
+            for row in reduce_week(aw, load_aw_data_for_date_range, end - weeks_ago * WEEK, db, history)
         ]
 
 
@@ -310,6 +360,8 @@ def main():
         help="destination (default: data/desktop.json)",
     )
     args = parser.parse_args()
+    if args.output.name == "t3-history.json":
+        parser.error("t3-history.json is reserved for private input")
     today = datetime.now(UTC).date()
     through = today - today.weekday() * DAY
     if args.through is not None:
@@ -327,11 +379,12 @@ def main():
     diagnostics = io.StringIO()
     try:
         with redirect_stdout(diagnostics), redirect_stderr(diagnostics):
-            daily = read_activity(args.scripts_dir, through, args.phone_db)
+            history = read_history(args.output.with_name("t3-history.json"))
+            daily = read_activity(args.scripts_dir, through, args.phone_db, history)
         if diagnostics.tell():
             raise ValueError
     except Exception:
-        sys.exit("Activity export failed: check host scripts, ActivityWatch and phone input.")
+        sys.exit("Activity export failed: check host scripts, ActivityWatch, phone input and history.")
 
     try:
         write_export(
