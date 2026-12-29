@@ -40,6 +40,26 @@ export function foreground(days: Activity[]) {
   };
 }
 
+function peakDays(weeks: Week[], start: number, end: number) {
+  const reported = weeks.filter(w => w.daily);
+  function peak(key: "seconds" | "apiMicros") {
+    // Keep gaps in their calendar positions. Idle days cannot tie a priced zero.
+    const values = Array<number | null>((end - start) / dayMs).fill(null);
+    for (const week of reported) {
+      const offset = (dateMs(week.start) - start) / dayMs;
+      week.daily!.forEach((day, i) => {
+        if (day.runs) values[offset + i] = day[key];
+      });
+    }
+    const known = values.filter(value => value !== null);
+    if (!known.length) return null;
+    const value = Math.max(...known);
+    const first = start + values.indexOf(value) * dayMs;
+    return { date: date(first, true), value, ties: known.filter(n => n === value).length, values };
+  }
+  return { weeks: reported.length, time: peak("seconds"), estimate: peak("apiMicros") };
+}
+
 function summarize(weeks: Week[], activity: Activity[], names: Model[], start: number, end: number) {
   const ranked = (key: "userSkills" | "agentSkills") => {
     if (!weeks.length) return null;
@@ -79,6 +99,7 @@ function summarize(weeks: Week[], activity: Activity[], names: Model[], start: n
     available, measuredRuns, completedRuns, reportedWeeks: weeks.length, expectedWeeks,
     seconds: available ? seconds : null, averageSeconds: mean(seconds, measuredRuns),
     ...cost(all, complete && !completedRuns),
+    peaks: peakDays(weeks, start, end),
     models: names.map(name => {
       const rows = weeks.flatMap(w => w.models[name] ?? []);
       const work = sum(rows.map(m => m.seconds));

@@ -1,0 +1,45 @@
+.peaks {
+  margin-top: 2rem;
+  color: var(--muted);
+  font-size: .8125rem;
+  text-wrap: balance;
+}
+.peaks header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .375rem 1rem;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.metric {
+  --ink: var(--bright);
+  display: flex;
+  align-items: center;
+  gap: clamp(.75rem, 2vw, 1.5rem);
+}
+.metric:last-child { --ink: var(--astra); }
+.metric svg {
+  width: clamp(6rem, 12vw, 8.5rem);
+  color: var(--ink);
+  flex: none;
+}
+.metric dt { color: var(--text); font-size: .9375rem; }
+.metric dl, .metric dd { margin: 0; overflow-wrap: anywhere; }
+.metric strong {
+  display: block;
+  margin-block: .125rem .25rem;
+  color: var(--ink);
+  font: 66 clamp(1.625rem, 3.25vw, 2.375rem)/1.2 var(--mono);
+  letter-spacing: -.035em;
+}
+.peaks header + p { margin-top: .75rem; }
+@media (max-width: 42rem) {
+  .pair { grid-template-columns: 1fr; }
+  .metric { gap: 1rem; }
+}

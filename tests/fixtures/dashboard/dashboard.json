@@ -83,6 +83,15 @@
     },
     {
       "start": "2026-11-23",
+      "daily": [
+        {"completedRuns":13,"runs":13,"seconds":8400,"pricedRuns":13,"apiMicros":5300000},
+        {"completedRuns":24,"runs":24,"seconds":21600,"pricedRuns":24,"apiMicros":8500000},
+        {"completedRuns":19,"runs":19,"seconds":9000,"pricedRuns":19,"apiMicros":7500000},
+        {"completedRuns":26,"runs":26,"seconds":21600,"pricedRuns":26,"apiMicros":9900000},
+        {"completedRuns":20,"runs":20,"seconds":17280,"pricedRuns":20,"apiMicros":8800000},
+        {"completedRuns":8,"runs":8,"seconds":6240,"pricedRuns":8,"apiMicros":3060000},
+        {"completedRuns":0,"runs":0,"seconds":0,"pricedRuns":0,"apiMicros":null}
+      ],
       "returningAgents": {},
       "completedRuns": 110,
       "models": {"Claude Opus 5.5":{"seconds":38400,"runs":40,"pricedRuns":40,"apiMicros":26300000},"Gemini 4 Neon":{"seconds":14040,"runs":26,"pricedRuns":26,"apiMicros":5160000},"GPT-6.1 Sol":{"seconds":31680,"runs":44,"pricedRuns":44,"apiMicros":11600000}},
@@ -93,6 +102,15 @@
     },
     {
       "start": "2026-11-30",
+      "daily": [
+        {"completedRuns":21,"runs":21,"seconds":15120,"pricedRuns":21,"apiMicros":6800000},
+        {"completedRuns":16,"runs":16,"seconds":12000,"pricedRuns":16,"apiMicros":6500000},
+        {"completedRuns":27,"runs":27,"seconds":19500,"pricedRuns":27,"apiMicros":11300000},
+        {"completedRuns":9,"runs":9,"seconds":6000,"pricedRuns":9,"apiMicros":4100000},
+        {"completedRuns":15,"runs":15,"seconds":12600,"pricedRuns":15,"apiMicros":5600000},
+        {"completedRuns":3,"runs":3,"seconds":1860,"pricedRuns":3,"apiMicros":810000},
+        {"completedRuns":11,"runs":11,"seconds":9300,"pricedRuns":11,"apiMicros":3400000}
+      ],
       "returningAgents": {"2026-11-23":{"research":2}},
       "completedRuns": 102,
       "models": {"Claude Opus 5.5":{"seconds":29700,"runs":36,"pricedRuns":36,"apiMicros":21500000},"Gemini 4 Neon":{"seconds":25920,"runs":38,"pricedRuns":38,"apiMicros":8260000},"GPT-6.1 Sol":{"seconds":20760,"runs":28,"pricedRuns":28,"apiMicros":8750000}},
@@ -103,6 +121,15 @@
     },
     {
       "start": "2026-12-07",
+      "daily": [
+        {"completedRuns":12,"runs":12,"seconds":9600,"pricedRuns":12,"apiMicros":4600000},
+        {"completedRuns":21,"runs":21,"seconds":13200,"pricedRuns":21,"apiMicros":10700000},
+        {"completedRuns":11,"runs":11,"seconds":7800,"pricedRuns":11,"apiMicros":3350000},
+        {"completedRuns":26,"runs":26,"seconds":21000,"pricedRuns":26,"apiMicros":21300000},
+        {"completedRuns":32,"runs":32,"seconds":27000,"pricedRuns":32,"apiMicros":12300000},
+        {"completedRuns":13,"runs":13,"seconds":12000,"pricedRuns":13,"apiMicros":4400000},
+        {"completedRuns":6,"runs":6,"seconds":4320,"pricedRuns":6,"apiMicros":2000000}
+      ],
       "returningAgents": {},
       "completedRuns": 121,
       "models": {"Claude Opus 5.5":{"seconds":37200,"runs":39,"pricedRuns":39,"apiMicros":27600000},"GPT-6.3 Astra":{"seconds":24120,"runs":29,"pricedRuns":29,"apiMicros":18700000},"Gemini 4 Neon":{"seconds":22920,"runs":35,"pricedRuns":35,"apiMicros":7600000},"GPT-6.1 Sol":{"seconds":10680,"runs":18,"pricedRuns":18,"apiMicros":4750000}},
@@ -113,6 +140,15 @@
     },
     {
       "start": "2026-12-14",
+      "daily": [
+        {"completedRuns":15,"runs":15,"seconds":10800,"pricedRuns":15,"apiMicros":8200000},
+        {"completedRuns":18,"runs":18,"seconds":18300,"pricedRuns":18,"apiMicros":11030000},
+        {"completedRuns":32,"runs":32,"seconds":32400,"pricedRuns":32,"apiMicros":15500000},
+        {"completedRuns":12,"runs":12,"seconds":8700,"pricedRuns":12,"apiMicros":6800000},
+        {"completedRuns":29,"runs":29,"seconds":21600,"pricedRuns":29,"apiMicros":17800000},
+        {"completedRuns":19,"runs":19,"seconds":16200,"pricedRuns":19,"apiMicros":7500000},
+        {"completedRuns":10,"runs":10,"seconds":7200,"pricedRuns":10,"apiMicros":3200000}
+      ],
       "returningAgents": {"2026-11-30":{"research":1}},
       "completedRuns": 135,
       "models": {"Claude Opus 5.5":{"seconds":19680,"runs":25,"pricedRuns":25,"apiMicros":15100000},"GPT-6.3 Astra":{"seconds":61560,"runs":57,"pricedRuns":57,"apiMicros":42100000},"Gemini 4 Neon":{"seconds":27180,"runs":41,"pricedRuns":41,"apiMicros":9280000},"GPT-6.1 Sol":{"seconds":6780,"runs":12,"pricedRuns":12,"apiMicros":3550000}},

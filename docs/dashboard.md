@@ -118,6 +118,49 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
    You can supply this aggregate directly. Reload `/dashboard` to verify
    the date range and totals.
 
+## Include peak days
+
+If you have run-level evidence, add `daily` to each week that you can
+reconstruct. Both the normalized input and the public report accept the
+same seven entries in order, Monday through Sunday. For the example above,
+suppose the two priced runs finished on Monday and the other on Wednesday:
+
+```json
+{
+  "daily": [
+    {"completedRuns":2, "runs":2, "seconds":720, "pricedRuns":2, "apiMicros":900000},
+    {"completedRuns":0, "runs":0, "seconds":0, "pricedRuns":0, "apiMicros":null},
+    {"completedRuns":1, "runs":1, "seconds":180, "pricedRuns":0, "apiMicros":null},
+    {"completedRuns":0, "runs":0, "seconds":0, "pricedRuns":0, "apiMicros":null},
+    {"completedRuns":0, "runs":0, "seconds":0, "pricedRuns":0, "apiMicros":null},
+    {"completedRuns":0, "runs":0, "seconds":0, "pricedRuns":0, "apiMicros":null},
+    {"completedRuns":0, "runs":0, "seconds":0, "pricedRuns":0, "apiMicros":null}
+  ]
+}
+```
+
+1. Assign a run's entire measured time and estimated price to the UTC day
+   it finished. A run that ends exactly at midnight belongs to the new day.
+   Parallel work can add up to more than 24 hours.
+2. Count all completions in `completedRuns`, measured runs in `runs`, and
+   measured runs with known prices in `pricedRuns`. Set `apiMicros` to
+   `null` when `pricedRuns` is zero. A priced run can have a zero estimate.
+3. For each model, sum the unrounded time and price by day. Round each
+   weekly total to the nearest second or microdollar, with halves up.
+   Round the daily amounts down. To match the weekly total, give one unit
+   each to the days with the largest fractional parts, earliest first on
+   ties. Sum across models. The importer checks all five weekly totals.
+4. If you lack daily evidence, omit `daily`. Never divide weekly totals
+   across days. **Peak days** compares only weeks with daily reports and
+   shows their coverage when some are missing. Weekly totals stay intact.
+
+The two rings compare days independently, clockwise from the start of
+the selection. Only measured days compete for agent time. Only days with
+priced runs compete for the API estimate. Each ring marks its highest days
+and lists the earliest date and tie count. The page compares seconds and
+microdollars before it rounds the display to minutes and cents. Selecting a
+week updates both rings. **Escape** restores the selected period.
+
 ## Combine desktop and phone activity
 
 On the machine that receives the raw watcher exports, run this from the garden
