@@ -68,17 +68,27 @@ def classify(aw, bucket, data):
         if app in BROWSERS:
             return "browser", browser_family(app), None
         return "other", None, None
-    if bucket.startswith("aw-watcher-web"):
+    if bucket.startswith("aw-watcher-web-"):
         family = bucket.split("_", 1)[0].removeprefix("aw-watcher-web-")
-        url = data.get("url", "")
-        chat = aw.match_ai_chat_site(urlparse(url).hostname or "")
+        if not family:
+            return None
+        url = data.get("url") or ""
+        try:
+            parsed = urlparse(url)
+            # urllib validates the port only on access. Keep classifier failures fatal.
+            _ = parsed.port
+        except ValueError:
+            return "other", None, family
+        chat = aw.match_ai_chat_site(parsed.hostname or "")
         if chat:
             return "chat", chat, family
         if aw.get_planning_site_name(url):
             return "plan", None, family
-        tool = aw.get_browser_dev_tool_name(url, data.get("title", ""))
+        tool = aw.get_browser_dev_tool_name(url, data.get("title") or "")
         if tool:
             return "dev", tool, family
+        # An unrelated tab conflicts with simultaneous tool evidence in this browser.
+        return "other", None, family
     return None
 
 
