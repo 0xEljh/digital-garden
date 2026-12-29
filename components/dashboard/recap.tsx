@@ -16,7 +16,8 @@ function SkillName({ name }: { name: string }) {
     positioning={{ placement: "right", flip: false, overflowPadding: 12, hideWhenDetached: true }}
     contentProps={{
       bg: "surface.panel", color: "text.body", borderWidth: "1px", borderColor: "edge.default",
-      maxW: "min(20rem, var(--available-width))", overflowWrap: "anywhere", fontSize: "sm", lineHeight: "1.4", p: 2,
+      // Bound the first layout before the positioner measures the available width.
+      maxW: "min(20rem, var(--available-width, 100vw))", overflowWrap: "anywhere", fontSize: "sm", lineHeight: "1.4", p: 2,
     }}
   >
     {href

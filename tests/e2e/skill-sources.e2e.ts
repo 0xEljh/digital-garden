@@ -33,9 +33,11 @@ test("both rankings link to pinned skill files and explain expanded entries", as
   }
   await page.getByRole("button", { name: "Show all agent-invoked skills" }).click();
   const unavailable = page.getByText("tinycharts", { exact: true });
-  await unavailable.scrollIntoViewIfNeeded();
+  await unavailable.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+  const before = await page.evaluate(() => window.scrollY);
   await unavailable.hover();
   await expect(tip).toContainText("No public source available.");
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
   await expect(page.getByRole("link", { name: "tinycharts" })).toHaveCount(0);
   await page.mouse.move(0, 0);
   await expect(tip).toBeHidden();
