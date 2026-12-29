@@ -24,10 +24,13 @@ function desktop(days: Activity[]) {
 }
 
 function summarize(weeks: Week[], activity: Activity[], names: Model[], start: number, end: number) {
-  const ranked = (key: "skills" | "commands") => {
+  const ranked = (key: "userSkills" | "agentSkills") => {
+    if (!weeks.length) return null;
     const counts = new Map<string, number>();
     for (const week of weeks) {
-      for (const [name, count] of Object.entries(week[key] ?? {})) {
+      const calls = week[key];
+      if (calls === null) return null;
+      for (const [name, count] of Object.entries(calls)) {
         if (count) counts.set(name, (counts.get(name) ?? 0) + count);
       }
     }
@@ -65,8 +68,8 @@ function summarize(weeks: Week[], activity: Activity[], names: Model[], start: n
       };
     }),
     handoffs, handoffCount: sum(handoffs.map(h => h.count)), unresolved: sum(weeks.map(w => w.unresolved)),
-    skills: ranked("skills"),
-    commands: !available || weeks.some(w => w.commands === null) ? null : ranked("commands"),
+    userSkills: ranked("userSkills"),
+    agentSkills: ranked("agentSkills"),
     activity: desktop(activity.filter(day => day.start >= start && day.start < end)),
   };
 }

@@ -5,12 +5,12 @@ import { Handoffs } from "./handoffs";
 import { ModelStory } from "./model-story";
 import styles from "./recap.module.css";
 
-function Ranking({ title, rows }: { title: string; rows: Summary["commands"] }) {
+function Ranking({ title, rows }: { title: string; rows: Summary["userSkills"] }) {
   return <div className={styles.ranking}>
     <h2>{title}</h2>
     {!rows && <p className={styles.note}>Usage unavailable.</p>}
     {rows?.length === 0 && <p className={styles.note}>No recorded uses.</p>}
-    <ol>
+    <ol aria-label={title}>
       {rows?.map(({ name, count }) => <li key={name}>
         <span>{name}</span>
         <span className={styles.meter}><i style={{ width: `${100 * count / rows[0].count}%` }} /></span>
@@ -52,16 +52,25 @@ export function Recap({ data }: { data: Report }) {
   const summary = pinned === null ? current : series[pinned];
   return <>
     <ModelStory {...{ current, series, initial, pinned, pin }} />
-    {summary.available && <>
-      <Handoffs key={summary.range} summary={summary} />
+    {summary.available && <Handoffs key={summary.range} summary={summary} />}
+    {summary.reportedWeeks > 0 &&
       <section className={styles.chapter}>
+        <p className={styles.note}>
+          {summary.range} UTC
+          {summary.reportedWeeks < summary.expectedWeeks && ` · ${summary.reportedWeeks} of ${summary.expectedWeeks} weeks reported`}
+          {" · Each ranking uses its own scale."}
+        </p>
         <div className={styles.pair}>
-          <Ranking title="skill calls" rows={summary.skills} />
-          <Ranking title="slash commands" rows={summary.commands} />
+          <Ranking title="user-invoked skills" rows={summary.userSkills} />
+          <Ranking title="agent-invoked skills" rows={summary.agentSkills} />
         </div>
-        <p className={styles.note}>Only public labels from measured runs appear here. A command can invoke a skill.</p>
+        <p className={styles.note}>
+          I count each skill I attach in OpenCode once per message.
+          Agent counts include successful and failed calls by primary agents, T3 subagents and provider-native subagents.
+          Only public skill names appear here. Standalone PR maintenance is excluded.
+        </p>
       </section>
-    </>}
+    }
     <Desktop activity={summary.activity} weeks={pinned === null ? data.period : 1} />
   </>;
 }

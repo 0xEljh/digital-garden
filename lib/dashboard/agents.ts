@@ -6,8 +6,14 @@ export const models = [
   "GPT-6 Sol", "GPT-6.1 Sol", "GPT-6.2 Sol", "GPT-6 Astra", "GPT-6.2 Astra", "GPT-6.3 Astra",
 ] as const;
 export type Model = typeof models[number];
-const skills = ["design-docs", "research", "design-review", "browser-qa", "technical-writing", "find-docs"];
-const commands = ["/design", "/design-review", "/address-feedback", "/pr-update", "/deepen", "/reframe"];
+const skills = [
+  "address-feedback", "browser-qa", "cleanup-basic", "colorfigures", "delicate",
+  "design-docs", "design-review", "designing-deep-modules", "find-docs",
+  "github-attachments", "github-cli", "high-standards", "implementation-review",
+  "minicharts", "pr", "research", "retro", "splice", "splice-pr", "statechart",
+  "technical-writing", "tinycharts", "wizard", "writing-for-agents",
+];
+export const agentReportVersion = 2;
 
 type Usage = { seconds: number; runs: number; apiMicros: number | null };
 export type Handoff = { from: Model; to: Model; count: number };
@@ -17,8 +23,8 @@ export type Week = {
   models: Partial<Record<Model, Usage>>;
   handoffs: Handoff[];
   unresolved: number;
-  skills: Record<string, number>;
-  commands: Record<string, number> | null;
+  userSkills: Record<string, number> | null;
+  agentSkills: Record<string, number> | null;
 };
 
 export const dayMs = 86_400_000;
@@ -43,8 +49,9 @@ function integer(value: unknown, min = 0, max = 1e9) {
   return value;
 }
 
-function counts(value: unknown, allowed: string[]) {
-  return Object.fromEntries(Object.entries(fields(value, allowed))
+function skillCounts(value: unknown) {
+  if (value === null) return null;
+  return Object.fromEntries(Object.entries(fields(value, skills))
     .map(([name, count]) => [name, integer(count)]));
 }
 
@@ -71,12 +78,12 @@ function estimate(tokens: unknown, rates: unknown) {
 
 export function parseWeeks(input: unknown, format: "public" | "normalized" = "public"): Week[] {
   const { version, weeks } = fields(input, ["version", "weeks"]);
-  if (version !== 1 || !Array.isArray(weeks) || weeks.length < 1 || weeks.length > 12) {
-    throw Error("Expected version 1 and 1–12 weeks");
+  if (version !== agentReportVersion || !Array.isArray(weeks) || weeks.length < 1 || weeks.length > 12) {
+    throw Error(`Expected version ${agentReportVersion} and 1–12 weeks`);
   }
   let nextStart: number | undefined;
   return weeks.map(raw => {
-    const row = fields(raw, ["start", "completedRuns", "models", "handoffs", "unresolved", "skills", "commands"]);
+    const row = fields(raw, ["start", "completedRuns", "models", "handoffs", "unresolved", "userSkills", "agentSkills"]);
     const start = dateMs(row.start);
     if (new Date(start).getUTCDay() !== 1 || (nextStart !== undefined && start !== nextStart) ||
         start + 7 * dayMs > Date.now()) throw Error("Expected consecutive, completed Monday–Sunday weeks");
@@ -111,8 +118,8 @@ export function parseWeeks(input: unknown, format: "public" | "normalized" = "pu
     return {
       start: String(row.start), completedRuns: integer(row.completedRuns, measured), models: usage, handoffs,
       unresolved: integer(row.unresolved),
-      skills: counts(row.skills, skills),
-      commands: row.commands === null ? null : counts(row.commands, commands),
+      userSkills: skillCounts(row.userSkills),
+      agentSkills: skillCounts(row.agentSkills),
     };
   });
 }

@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseWeeks } from "../lib/dashboard/agents";
+import { agentReportVersion, parseWeeks } from "../lib/dashboard/agents";
 
 const source = process.argv[2];
 if (!source || process.argv.length !== 3) {
@@ -23,7 +23,7 @@ try {
   await mkdir(dir, { recursive: true });
   const temp = join(dir, `dashboard-${process.pid}.json`);
   try {
-    await writeFile(temp, JSON.stringify({ version: 1, weeks }) + "\n");
+    await writeFile(temp, JSON.stringify({ version: agentReportVersion, weeks }) + "\n");
     await rename(temp, join(dir, "dashboard.json"));
   } finally {
     await rm(temp, { force: true });

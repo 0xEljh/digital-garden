@@ -1,5 +1,16 @@
 import { expect, test } from "@playwright/test";
 
+test("skill rankings follow the selected week independently", async ({ page }) => {
+  await page.goto("/dashboard?weeks=4");
+  const user = page.getByRole("list", { name: "user-invoked skills" }).getByRole("listitem").first();
+  const agent = page.getByRole("list", { name: "agent-invoked skills" }).getByRole("listitem").first();
+  await expect(user).toHaveText("research22");
+  await expect(agent).toHaveText("browser-qa49");
+  await page.getByRole("slider").press("Home");
+  await expect(user).toHaveText("research6");
+  await expect(agent).toHaveText("design-docs12");
+});
+
 test("one-week comparison keeps Escape available at the previous week", async ({ page }) => {
   await page.goto("/dashboard?weeks=1");
   const previous = page.getByRole("button", { name: "Previous week" });

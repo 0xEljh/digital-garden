@@ -28,7 +28,7 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
 
    ```json
    {
-     "version": 1,
+     "version": 2,
      "weeks": [{
         "start": "2025-01-06",
         "completedRuns": 3,
@@ -45,8 +45,8 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
        },
        "handoffs": [{"from": "Claude Opus 5.5", "to": "GPT-6.1 Sol", "count": 1}],
        "unresolved": 0,
-       "skills": {"research": 2},
-       "commands": {"/design": 1}
+       "userSkills": {"design-docs": 1},
+       "agentSkills": {"research": 2}
      }]
    }
    ```
@@ -59,7 +59,7 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
    unrecognized models or runs without reliable timings. Report only measured
    runs in `models`. If none qualify, the dashboard shows unavailable time.
    For a known idle week use `completedRuns: 0`, empty objects for `models`,
-   `skills`, and `commands`, an empty `handoffs` array, and `unresolved: 0`.
+   `userSkills`, and `agentSkills`, an empty `handoffs` array, and `unresolved: 0`.
 3. Use four disjoint token counts and matching USD prices per million tokens,
    in this order: fresh input, cache reads, cache writes, output. Use zero
    for a known unused bucket. If you lack usage or prices, set both fields
@@ -68,12 +68,28 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
    with a dash and withholds period costs when coverage is incomplete.
 4. Count each confirmed cross-model task once in its sender–executor pair.
    Both models must appear in that week. Put unlinked tasks in `unresolved`.
-   Count skill calls and slash commands independently. Use `commands: null`
-   when the source does not record command invocations. Use only public names
-   from `lib/dashboard/agents.ts`. Unknown labels and extra fields fail
-   validation. Keep model versions separate. The model list controls the
+   Keep model versions separate. The model list controls the
    stacking order; add a matching mark in `components/dashboard/display.tsx`.
-5. From the repository root, run `bun scripts/import-dashboard.ts normalized.json`.
+5. Count skills from measured runs, including T3 child runs, in the week the
+   run finished. Exclude standalone PR maintenance sessions and their descendants.
+   Keep scheduled tasks and PR notifications within T3 conversations.
+
+   - `userSkills`: Count each distinct skill attached to a human chat message
+     once. Match the `$name` in the message to a recorded OpenCode attachment
+     in the same session during that run. Skip ambiguous matches and never
+     reuse an attachment. Text and slash commands alone do not confirm a load.
+   - `agentSkills`: Count each completed or failed `skill` tool call once.
+     Include calls from provider-native subagents without a T3 run ID. Count
+     each distinct native tool item in the UTC week the call finished, even
+     if several runs used the same subagent. Do not infer parent time or
+     handoffs from those calls. Chat attachments are not tool calls.
+
+   Use only public names from `lib/dashboard/agents.ts`. Unknown labels and
+   extra fields fail validation. For each ranking, use `{}` for no recorded
+   uses and `null` for missing telemetry. If any reported week has `null`,
+   the period shows that ranking as unavailable. You can still select a week
+   with data. The page shows up to six names per ranking.
+6. From the repository root, run `bun scripts/import-dashboard.ts normalized.json`.
    A successful import replaces `data/dashboard.json` with the validated
    weeks. Each model now contains `seconds`, `runs`, and `apiMicros` (estimated
    USD in millionths, or `null`). Token counts and prices stay out of this file.

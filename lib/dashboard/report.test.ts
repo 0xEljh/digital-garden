@@ -15,8 +15,8 @@ const week = {
   models: { [opus]: usage, [sol]: { ...usage, seconds: 90, runs: 2 } },
   handoffs: [{ from: opus, to: sol, count: 2 }],
   unresolved: 1,
-  skills: { research: 2, "design-review": 1 },
-  commands: { "/design": 1 },
+  agentSkills: { research: 2, "design-review": 1 },
+  userSkills: { research: 1 },
 };
 const weeks = [
   week,
@@ -24,13 +24,13 @@ const weeks = [
   { ...week, start: "2025-01-13" },
   {
     ...week, start: "2025-01-20", completedRuns: 1, models: { [sol]: { ...usage, seconds: 240 } },
-    skills: { "design-review": 12 }, handoffs: [],
+    agentSkills: { "design-review": 12 }, handoffs: [],
   },
 ];
 
 describe("weekly public recap", () => {
   test("weights shares by active time, averages by run and counts each linked task once", () => {
-    const data = report(parseWeeks({ version: 1, weeks }), [], ["1", "1"])!;
+    const data = report(parseWeeks({ version: 2, weeks }), [], ["1", "1"])!;
     expect(data.period).toBe(4);
     expect(data.range).toBe("30 Dec 2024–26 Jan 2025");
     const total = data.current;
@@ -43,35 +43,57 @@ describe("weekly public recap", () => {
     expect(total.models.find(m => m.name === sol)).toMatchObject({ share: 0.85, executed: 6 });
     expect(total.handoffCount).toBe(6);
     expect(total.unresolved).toBe(4);
-    expect(total.skills).toEqual([{ name: "design-review", count: 15 }, { name: "research", count: 6 }]);
-    expect(total.commands).toEqual([{ name: "/design", count: 4 }]);
+    expect(total.agentSkills).toEqual([{ name: "design-review", count: 15 }, { name: "research", count: 6 }]);
+    expect(total.userSkills).toEqual([{ name: "research", count: 4 }]);
+  });
+
+  test("skill rankings distinguish missing attribution from zero for each caller", () => {
+    const rows = [
+      { ...week, userSkills: null },
+      { ...weeks[1], agentSkills: {}, userSkills: { research: 3 } },
+      ...weeks.slice(2),
+    ];
+    const data = report(parseWeeks({ version: 2, weeks: rows }), [], "4")!;
+    expect(data.current.userSkills).toBeNull();
+    expect(data.current.agentSkills).toContainEqual({ name: "research", count: 4 });
+    expect(data.series[1]).toMatchObject({ userSkills: [{ name: "research", count: 3 }], agentSkills: [] });
+    const missing = report(parseWeeks({ version: 2, weeks: [{ ...week, agentSkills: null }] }), [], "1")!;
+    expect(missing.current).toMatchObject({ userSkills: [{ name: "research", count: 1 }], agentSkills: null });
+  });
+
+  test("native child skill calls can be observed without measured parent time", () => {
+    const row = { ...week, models: {}, handoffs: [], userSkills: null, agentSkills: { "implementation-review": 2 } };
+    const data = report(parseWeeks({ version: 2, weeks: [row] }), [], "1")!;
+    expect(data.current).toMatchObject({
+      seconds: null, userSkills: null, agentSkills: [{ name: "implementation-review", count: 2 }],
+    });
   });
 
   test("one week keeps the comparison out of totals and handles an idle week", () => {
-    const idle = { ...week, start: "2025-01-06", completedRuns: 0, unresolved: 0, models: {}, handoffs: [], skills: {}, commands: {} };
-    const data = report(parseWeeks({ version: 1, weeks: [week, idle] }), [], "1")!;
+    const idle = { ...week, start: "2025-01-06", completedRuns: 0, unresolved: 0, models: {}, handoffs: [], agentSkills: {}, userSkills: {} };
+    const data = report(parseWeeks({ version: 2, weeks: [week, idle] }), [], "1")!;
     expect(data.series.map(s => s.seconds)).toEqual([120, 0]);
     expect(data.current).toMatchObject({ seconds: 0, averageSeconds: null, handoffCount: 0 });
     expect(data.current.models.every(m => m.share === 0)).toBe(true);
     expect(data.current.apiMicros).toBe(0);
   });
 
-  test("unsupported runs and absent command telemetry never imply zero activity or spend", () => {
+  test("unsupported runs and absent skill telemetry never imply zero activity or spend", () => {
     const gap = { ...week, start: "2025-01-06", completedRuns: 308, unresolved: 0,
-      models: {}, handoffs: [], skills: {}, commands: null };
-    const input = parseWeeks({ version: 1, weeks: [week, gap, ...weeks.slice(2)] });
+      models: {}, handoffs: [], agentSkills: {}, userSkills: null };
+    const input = parseWeeks({ version: 2, weeks: [week, gap, ...weeks.slice(2)] });
     const data = report(input, [], "4")!;
     expect(data.series[1]).toMatchObject({
-      available: false, completedRuns: 308, seconds: null, apiMicros: null, commands: null,
+      available: false, completedRuns: 308, seconds: null, apiMicros: null, userSkills: null,
     });
     expect(data.current).toMatchObject({
-      available: true, measuredRuns: 7, completedRuns: 315, seconds: 480, apiMicros: null, commands: null,
+      available: true, measuredRuns: 7, completedRuns: 315, seconds: 480, apiMicros: null, userSkills: null,
     });
     expect(data.current.models.every(m => m.apiMicros === null)).toBe(true);
   });
 
   test("the calendar spans both reports without shifting older measurements into newer weeks", () => {
-    const agent = parseWeeks({ version: 1, weeks });
+    const agent = parseWeeks({ version: 2, weeks });
     const days = ["2024-11-18", "2025-02-09"].map(date => ({
       start: Date.parse(date), total: 300, dev: 120, design: 60, chat: 30,
     }));
@@ -93,7 +115,7 @@ describe("weekly public recap", () => {
   test("prices disjoint token buckets before rounding; missing pricing remains unknown", () => {
     const row = { seconds: 30, runs: 1, tokens: [100, 50, 60, 20], usdPerMillion: [5, 0.5, 6.25, 25] };
     const source = { ...week, models: { [opus]: row, [sol]: { seconds: 90, runs: 1, tokens: null, usdPerMillion: null } } };
-    const result = parseWeeks({ version: 1, weeks: [source] }, "normalized");
+    const result = parseWeeks({ version: 2, weeks: [source] }, "normalized");
     expect(result[0].models[opus]?.apiMicros).toBe(1400);
     expect(JSON.stringify(result)).not.toContain("tokens");
     expect(report(result, [], "1")!.current.apiMicros).toBeNull();
@@ -102,13 +124,14 @@ describe("weekly public recap", () => {
       { tokens: [1, 2, 3] }, { usdPerMillion: null },
     ]) {
       const models = { ...source.models, [opus]: { ...row, ...invalid } };
-      expect(() => parseWeeks({ version: 1, weeks: [{ ...source, models }] }, "normalized")).toThrow();
+      expect(() => parseWeeks({ version: 2, weeks: [{ ...source, models }] }, "normalized")).toThrow();
     }
   });
 
   test("rejects unapproved labels, impossible usage, malformed dates and ambiguous counts", () => {
     for (const invalid of [
-      { skills: { "private-project": 1 } }, { commands: { "/design details": 3 } },
+      { agentSkills: { "private-project": 1 } }, { userSkills: { "/design details": 3 } },
+      { userSkills: { "$research": 1 } }, { agentSkills: { research: -1 } },
       { prompts: ["not public"] }, { start: "2025-02-31" }, { start: "2025-01-01" },
       { models: { [opus]: { ...usage, seconds: -1 } } },
       { models: { [opus]: { ...usage, runs: 0 } } },
@@ -118,9 +141,9 @@ describe("weekly public recap", () => {
       { handoffs: [{ from: opus, to: "unknown", count: 1 }] },
       { handoffs: [...week.handoffs, ...week.handoffs] },
     ]) {
-      expect(() => parseWeeks({ version: 1, weeks: [{ ...week, ...invalid }] })).toThrow();
+      expect(() => parseWeeks({ version: 2, weeks: [{ ...week, ...invalid }] })).toThrow();
     }
-    expect(() => parseWeeks({ version: 1, weeks: [week, weeks[2]] })).toThrow();
+    expect(() => parseWeeks({ version: 2, weeks: [week, weeks[2]] })).toThrow();
   });
 });
 
@@ -149,7 +172,7 @@ test("the reader projects only matching ActivityWatch summaries and each input f
     expect(desktop?.series.map(s => [s.activity?.seconds, s.seconds])).toEqual([[300, null], [600, null]]);
     expect(desktop?.current.activity?.chatSeconds).toBe(90);
     expect(JSON.stringify(desktop)).not.toContain("private");
-    await writeFile(agents, JSON.stringify({ version: 1, weeks }));
+    await writeFile(agents, JSON.stringify({ version: 2, weeks }));
     const joined = await readDashboard(dir, "1");
     expect(joined?.series.map(s => s.activity?.seconds)).toEqual([300, 600]);
     for (const invalid of [
