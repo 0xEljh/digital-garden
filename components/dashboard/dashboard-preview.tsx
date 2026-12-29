@@ -1,6 +1,7 @@
 import { Heading, HStack, Stack, Text } from "@chakra-ui/react";
 import { Link } from "@/components/ui/link";
-import { AsciiBarList } from "@/components/ui/ascii-bar";
+import { AsciiBar } from "@/components/ui/ascii-bar";
+import { percent, time } from "./display";
 import type { DashboardPreviewData } from "@/lib/dashboard/read";
 
 const formatHours = (hours: number): string => {
@@ -14,9 +15,25 @@ interface DashboardPreviewProps {
   analyticsData: DashboardPreviewData;
 }
 
-export const DashboardPreview = ({ analyticsData: analytics }: DashboardPreviewProps) => {
-  const topTools = analytics?.topTools ?? [];
+function TopTools({ title, total, rows, color }: {
+  title: string; total: number; rows: NonNullable<DashboardPreviewData>["tools"]; color: string;
+}) {
+  return <Stack gap={1} fontSize="xs" fontFamily="mono">
+    <HStack justify="space-between" color="text.meta">
+      <Text>{title}</Text><Text>{time(total)}</Text>
+    </HStack>
+    {rows.map(item => {
+      const share = Math.min(1, item.seconds / total);
+      return <HStack key={item.name} gap={2} color="fg.muted">
+        <Text flex="1" overflowWrap="anywhere">{item.name}</Text>
+        <span aria-hidden="true"><AsciiBar value={share * 100} width={8} color={color} /></span>
+        <Text minW="7ch" textAlign="end">{percent(share)}</Text>
+      </HStack>;
+    })}
+  </Stack>;
+}
 
+export const DashboardPreview = ({ analyticsData: analytics }: DashboardPreviewProps) => {
   return (
     <Stack gap={4} w="full">
       <Heading size="md" fontFamily="heading" textAlign="left">
@@ -49,23 +66,15 @@ export const DashboardPreview = ({ analyticsData: analytics }: DashboardPreviewP
         {analytics && (
           <Text fontSize="xs" fontFamily="mono" color="text.meta">
             week ending {analytics.weekEnding} UTC
+            <br />desktop + estimated phone use
+            {analytics.partialDays > 0 && ` · ${analytics.partialDays} partial`}
           </Text>
         )}
 
-        {topTools.length > 0 && (
-          <Stack gap={2}>
-            <Text fontSize="xs" fontFamily="mono" color="text.meta">
-              tools
-            </Text>
-            <AsciiBarList
-              data={topTools}
-              barWidth={10}
-              color="data.dev"
-              showValue={true}
-              valueSuffix="%"
-            />
-          </Stack>
-        )}
+        {analytics && <>
+          <TopTools title="dev tools" total={analytics.devSeconds} rows={analytics.tools} color="data.dev" />
+          <TopTools title="AI chat" total={analytics.chatSeconds} rows={analytics.chats} color="data.design" />
+        </>}
 
         <HStack justify="space-between" pt={1}>
           <Text fontSize="xs" fontFamily="mono" color="fg.muted">

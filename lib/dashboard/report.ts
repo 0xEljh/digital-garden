@@ -1,25 +1,42 @@
 import { dateMs, dayMs, models, type Handoff, type Model, type Week } from "./agents";
 
-type Activity = { start: number; dev: number; design: number; total: number; chat: number };
+type Duration = { name: string; seconds: number };
+type Activity = {
+  start: number; dev: number; design: number; total: number; chat: number;
+  tools?: Duration[]; chats?: Duration[]; partial?: boolean;
+};
 const weekMs = 7 * dayMs;
 const date = (ms: number, year = false) => new Date(ms).toLocaleDateString("en-GB", {
   day: "numeric", month: "short", year: year ? "numeric" : undefined, timeZone: "UTC",
 });
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-const cost = (values: (number | null)[]) =>
-  values.reduce<number | null>((total, value) => total === null || value === null ? null : total + value, 0);
+function cost(rows: { apiMicros: number | null; pricedRuns: number }[], idle: boolean) {
+  const pricedRuns = sum(rows.map(m => m.pricedRuns));
+  const apiMicros = pricedRuns || idle ? sum(rows.map(m => m.apiMicros ?? 0)) : null;
+  return { pricedRuns, apiMicros };
+}
 const mean = (seconds: number, runs: number) => runs ? Math.round(seconds / runs) : null;
 
-function desktop(days: Activity[]) {
+export function foreground(days: Activity[]) {
   if (!days.length) return null;
+  function breakdown(key: "tools" | "chats") {
+    const totals = new Map<string, number>();
+    for (const { name, seconds } of days.flatMap(day => day[key] ?? [])) {
+      totals.set(name, (totals.get(name) ?? 0) + seconds);
+    }
+    return Array.from(totals, ([name, seconds]) => ({ name, seconds }))
+      .sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name, "en"));
+  }
   const segments = [
     { name: "Dev", seconds: sum(days.map(d => d.dev)) },
     { name: "Design", seconds: sum(days.map(d => d.design)) },
     { name: "Other active", seconds: sum(days.map(d => Math.max(0, d.total - d.dev - d.design))) },
   ];
   return {
-    segments, days: days.length, seconds: sum(segments.map(s => s.seconds)),
-    chatSeconds: sum(days.map(d => d.chat)),
+    segments, days: days.length, partialDays: days.filter(day => day.partial).length,
+    seconds: sum(days.map(day => day.total)),
+    devSeconds: segments[0].seconds, chatSeconds: sum(days.map(d => d.chat)),
+    tools: breakdown("tools"), chats: breakdown("chats"),
   };
 }
 
@@ -33,9 +50,15 @@ function summarize(weeks: Week[], activity: Activity[], names: Model[], start: n
       for (const [name, count] of Object.entries(calls)) {
         if (count) counts.set(name, (counts.get(name) ?? 0) + count);
       }
+      if (key === "agentSkills") {
+        for (const [prior, returns] of Object.entries(week.returningAgents)) {
+          if (dateMs(prior) < start) continue;
+          for (const [name, n] of Object.entries(returns)) counts.set(name, counts.get(name)! - n);
+        }
+      }
     }
     return Array.from(counts, ([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "en")).slice(0, 6);
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "en"));
   };
   const handoffs: Handoff[] = [];
   for (const pair of weeks.flatMap(w => w.handoffs)) {
@@ -55,13 +78,14 @@ function summarize(weeks: Week[], activity: Activity[], names: Model[], start: n
     start: date(start), range: `${date(start)}–${date(end - dayMs)}`,
     available, measuredRuns, completedRuns, reportedWeeks: weeks.length, expectedWeeks,
     seconds: available ? seconds : null, averageSeconds: mean(seconds, measuredRuns),
-    apiMicros: complete ? cost(all.map(m => m.apiMicros)) : null,
+    ...cost(all, complete && !completedRuns),
     models: names.map(name => {
       const rows = weeks.flatMap(w => w.models[name] ?? []);
       const work = sum(rows.map(m => m.seconds));
       return {
         name, seconds: work, share: seconds ? work / seconds : 0,
-        apiMicros: complete ? cost(rows.map(m => m.apiMicros)) : null,
+        ...cost(rows, complete && !rows.length),
+        runs: sum(rows.map(m => m.runs)),
         averageSeconds: mean(work, sum(rows.map(m => m.runs))),
         delegated: sum(handoffs.filter(h => h.from === name).map(h => h.count)),
         executed: sum(handoffs.filter(h => h.to === name).map(h => h.count)),
@@ -70,7 +94,7 @@ function summarize(weeks: Week[], activity: Activity[], names: Model[], start: n
     handoffs, handoffCount: sum(handoffs.map(h => h.count)), unresolved: sum(weeks.map(w => w.unresolved)),
     userSkills: ranked("userSkills"),
     agentSkills: ranked("agentSkills"),
-    activity: desktop(activity.filter(day => day.start >= start && day.start < end)),
+    activity: foreground(activity.filter(day => day.start >= start && day.start < end)),
   };
 }
 

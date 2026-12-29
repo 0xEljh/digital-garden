@@ -13,9 +13,9 @@ const skills = [
   "minicharts", "pr", "research", "retro", "splice", "splice-pr", "statechart",
   "technical-writing", "tinycharts", "wizard", "writing-for-agents",
 ];
-export const agentReportVersion = 2;
+export const agentReportVersion = 3;
 
-type Usage = { seconds: number; runs: number; apiMicros: number | null };
+type Usage = { seconds: number; runs: number; pricedRuns: number; apiMicros: number | null };
 export type Handoff = { from: Model; to: Model; count: number };
 export type Week = {
   start: string;
@@ -25,6 +25,7 @@ export type Week = {
   unresolved: number;
   userSkills: Record<string, number> | null;
   agentSkills: Record<string, number> | null;
+  returningAgents: Record<string, Record<string, number>>;
 };
 
 export const dayMs = 86_400_000;
@@ -63,17 +64,23 @@ function model(name: unknown): Model {
 
 // Disjoint fresh input, cache read, cache write and output buckets. Dollars
 // per million tokens are microdollars per token. Round once per model/week.
-function estimate(tokens: unknown, rates: unknown) {
-  if (tokens === null && rates === null) return null;
-  if (!Array.isArray(tokens) || !Array.isArray(rates) || tokens.length !== 4 || rates.length !== 4) {
-    throw Error("Expected four token counts and four prices, or null for both");
+function estimate(pricing: unknown) {
+  if (!Array.isArray(pricing)) throw Error("Expected pricing buckets");
+  let total = 0;
+  let pricedRuns = 0;
+  for (const bucket of pricing) {
+    const { runs, tokens, usdPerMillion: rates } = fields(bucket, ["runs", "tokens", "usdPerMillion"]);
+    if (!Array.isArray(tokens) || !Array.isArray(rates) || tokens.length !== 4 || rates.length !== 4) {
+      throw Error("Expected four token counts and four prices");
+    }
+    pricedRuns += integer(runs, 1);
+    for (const [i, amount] of tokens.entries()) {
+      const rate = rates[i];
+      if (!Number.isFinite(rate) || rate < 0) throw Error("Invalid API price");
+      total += integer(amount, 0, Number.MAX_SAFE_INTEGER) * rate;
+    }
   }
-  const total = tokens.reduce((sum, amount, i) => {
-    const rate = rates[i];
-    if (!Number.isFinite(rate) || rate < 0) throw Error("Invalid API price");
-    return sum + integer(amount, 0, Number.MAX_SAFE_INTEGER) * rate;
-  }, 0);
-  return Math.round(total);
+  return { pricedRuns, apiMicros: pricedRuns ? Math.round(total) : null };
 }
 
 export function parseWeeks(input: unknown, format: "public" | "normalized" = "public"): Week[] {
@@ -82,8 +89,9 @@ export function parseWeeks(input: unknown, format: "public" | "normalized" = "pu
     throw Error(`Expected version ${agentReportVersion} and 1–12 weeks`);
   }
   let nextStart: number | undefined;
+  const remaining = new Map<string, Record<string, number>>();
   return weeks.map(raw => {
-    const row = fields(raw, ["start", "completedRuns", "models", "handoffs", "unresolved", "userSkills", "agentSkills"]);
+    const row = fields(raw, ["start", "completedRuns", "models", "handoffs", "unresolved", "userSkills", "agentSkills", "returningAgents"]);
     const start = dateMs(row.start);
     if (new Date(start).getUTCDay() !== 1 || (nextStart !== undefined && start !== nextStart) ||
         start + 7 * dayMs > Date.now()) throw Error("Expected consecutive, completed Monday–Sunday weeks");
@@ -93,13 +101,15 @@ export function parseWeeks(input: unknown, format: "public" | "normalized" = "pu
     for (const [key, value] of Object.entries(fields(row.models, models))) {
       const normalized = format === "normalized";
       const item = fields(value, normalized
-        ? ["seconds", "runs", "tokens", "usdPerMillion"]
-        : ["seconds", "runs", "apiMicros"]);
-      const price = normalized ? estimate(item.tokens, item.usdPerMillion) : item.apiMicros;
+        ? ["seconds", "runs", "pricing"]
+        : ["seconds", "runs", "pricedRuns", "apiMicros"]);
+      const runs = integer(item.runs, 1);
+      const price = normalized ? estimate(item.pricing) : item;
+      const pricedRuns = integer(price.pricedRuns, 0, runs);
+      if ((price.apiMicros === null) !== (pricedRuns === 0)) throw Error("Inconsistent pricing coverage");
       usage[model(key)] = {
-        seconds: integer(item.seconds, 1),
-        runs: integer(item.runs, 1),
-        apiMicros: price === null ? null : integer(price, 0, 1e12),
+        seconds: integer(item.seconds, 1), runs, pricedRuns,
+        apiMicros: price.apiMicros === null ? null : integer(price.apiMicros, 0, 1e12),
       };
     }
 
@@ -115,11 +125,27 @@ export function parseWeeks(input: unknown, format: "public" | "normalized" = "pu
       handoffs.push({ from, to, count: integer(pair.count, 1) });
     }
     const measured = Object.values(usage).reduce((n, model) => n + model.runs, 0);
+    const agentSkills = skillCounts(row.agentSkills);
+    // A thread can have only one predecessor and one successor per skill.
+    const incoming = { ...agentSkills };
+    const returningAgents: Week["returningAgents"] = {};
+    for (const [prior, value] of Object.entries(fields(row.returningAgents, [...remaining.keys()]))) {
+      const outgoing = remaining.get(prior)!;
+      const counts = skillCounts(value);
+      if (!counts || !agentSkills) throw Error("Missing skill counts for returning agents");
+      for (const [skill, count] of Object.entries(counts)) {
+        integer(count, 1, Math.min(incoming[skill] ?? 0, outgoing[skill] ?? 0));
+        incoming[skill] -= count;
+        outgoing[skill] -= count;
+      }
+      returningAgents[prior] = counts;
+    }
+    if (agentSkills) remaining.set(String(row.start), { ...agentSkills });
     return {
       start: String(row.start), completedRuns: integer(row.completedRuns, measured), models: usage, handoffs,
       unresolved: integer(row.unresolved),
       userSkills: skillCounts(row.userSkills),
-      agentSkills: skillCounts(row.agentSkills),
+      agentSkills, returningAgents,
     };
   });
 }

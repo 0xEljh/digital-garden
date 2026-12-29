@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "timezone": "UTC",
   "through": "2026-12-21",
   "daily": [
@@ -86,6 +86,8 @@
     {"period":{"start_date":"2026-12-17"},"summary":{"dev_time":{"seconds":9085},"planning_time":{"seconds":3583},"ai_chat_time":{"seconds":1595},"total_active_time":{"seconds":15943}}},
     {"period":{"start_date":"2026-12-18"},"summary":{"dev_time":{"seconds":9086},"planning_time":{"seconds":3583},"ai_chat_time":{"seconds":1594},"total_active_time":{"seconds":15943}}},
     {"period":{"start_date":"2026-12-19"},"summary":{"dev_time":{"seconds":9086},"planning_time":{"seconds":3583},"ai_chat_time":{"seconds":1594},"total_active_time":{"seconds":15943}}},
-    {"period":{"start_date":"2026-12-20"},"summary":{"dev_time":{"seconds":9086},"planning_time":{"seconds":3583},"ai_chat_time":{"seconds":1595},"total_active_time":{"seconds":15944}}}
+    {"period":{"start_date":"2026-12-20"},"summary":{"dev_time":{"seconds":9086},"planning_time":{"seconds":3583},"ai_chat_time":{"seconds":1595},"total_active_time":{"seconds":15944}},
+      "dev_tools_breakdown":[{"name":"T3 Code","seconds":7200},{"name":"Terminal","seconds":1886}],
+      "ai_chats_breakdown":[{"name":"Claude","seconds":1595}]}
   ]
 }

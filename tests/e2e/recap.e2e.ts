@@ -1,5 +1,21 @@
 import { expect, test } from "@playwright/test";
 
+test("weekly hours and cost bars select the same week as the rankings and tools", async ({ page }) => {
+  await page.goto("/dashboard?weeks=4");
+  const bars = page.getByRole("group", { name: "Weekly agent hours and API estimates" });
+  const latest = bars.getByRole("button", { name: /14 Dec–20 Dec.*32h 00m.*\$70.03/ });
+  await latest.click();
+  await expect(latest).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("list", { name: "dev tools" })).toContainText("T3 Code");
+  await expect(page.getByRole("list", { name: "AI chat" })).toContainText("Claude");
+  await page.getByRole("button", { name: "Show all user-invoked skills" }).click();
+  await expect(page.getByRole("list", { name: "user-invoked skills" })).toContainText("high-standards");
+  await bars.getByRole("button").first().click();
+  await expect(page.getByText("T3 Code", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("list", { name: "dev tools" })).toContainText("T3 Code");
+});
+
 test("skill rankings follow the selected week independently", async ({ page }) => {
   await page.goto("/dashboard?weeks=4");
   const user = page.getByRole("list", { name: "user-invoked skills" }).getByRole("listitem").first();

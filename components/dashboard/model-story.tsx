@@ -154,6 +154,47 @@ function Trend({ series, active, trace, inspect, pin }: {
   </div>;
 }
 
+function WeeklyBars({ series, pinned, select }: {
+  series: Summary[]; pinned: number | null; select: (i: number) => void;
+}) {
+  const hoursMax = Math.max(1, ...series.map(w => w.seconds ?? 0));
+  const costMax = Math.max(1, ...series.map(w => w.apiMicros ?? 0));
+  function bar(value: number | null, max: number) {
+    return <span className={styles.meter}>
+      {value !== null && <i style={{ width: `${100 * value / max}%` }} />}
+    </span>;
+  }
+  return <div className={styles.weekly} role="group" aria-label="Weekly agent hours and API estimates">
+    <div className={styles.line}>
+      <h2>Weekly agent hours and API estimates</h2>
+      <span>Separate scales · USD</span>
+    </div>
+    {series.map((week, i) => {
+      const duration = week.seconds === null ? "—" : time(week.seconds);
+      const price = usd(week.apiMicros);
+      return <button key={week.start} type="button" aria-pressed={pinned === i}
+        aria-label={`${week.range}: ${week.seconds === null ? "time unavailable" : duration}, ${
+          week.apiMicros === null ? "estimate unavailable" : `${price} API estimate, ${week.pricedRuns} of ${week.completedRuns} runs priced`}`}
+        onClick={() => select(i)}
+        onKeyDown={event => {
+          const last = series.length - 1;
+          const keys: Record<string, number> = {
+            ArrowLeft: i - 1, ArrowUp: i - 1, ArrowRight: i + 1, ArrowDown: i + 1, Home: 0, End: last,
+          };
+          if (!Object.hasOwn(keys, event.key)) return;
+          event.preventDefault();
+          const index = Math.max(0, Math.min(last, keys[event.key]));
+          event.currentTarget.parentElement!.querySelectorAll("button")[index].focus();
+          select(index);
+        }}>
+        <span>{week.start}</span>
+        {bar(week.seconds, hoursMax)}<span>{duration}</span>
+        {bar(week.apiMicros, costMax)}<span>{price}</span>
+      </button>;
+    })}
+  </div>;
+}
+
 export function ModelStory({ current, series, initial, pinned, pin }: {
   current: Summary; series: Summary[]; initial: number | null; pinned: number | null; pin: (i: number | null) => void;
 }) {
@@ -219,7 +260,7 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
         const { name } = m;
         const mean = average(m.averageSeconds);
         return <button key={name} className={`${styles.columns} ${styles.row}`} type="button"
-          aria-label={`Trace ${name}: ${percent(m.share)} of agent time, ${time(m.seconds)}, ${mean} per run, ${usd(m.apiMicros)} API estimate`}
+          aria-label={`Trace ${name}: ${percent(m.share)} of agent time, ${time(m.seconds)}, ${mean} per run, ${usd(m.apiMicros)} API estimate, ${m.pricedRuns} of ${m.runs} measured runs priced`}
           aria-pressed={name === model} data-highlight={trace === name}
           onPointerEnter={e => { if (e.pointerType === "mouse") highlight(name); }}
           onPointerLeave={() => highlight(null)}
@@ -231,7 +272,7 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
           </span>
           <span>{percent(m.share)}</span><span>{time(m.seconds)}</span>
           <span className={styles.avg}>{mean}</span>
-          <span>{usd(m.apiMicros)}</span>
+          <span title={`${m.pricedRuns} of ${m.runs} measured runs priced`}>{usd(m.apiMicros)}{m.pricedRuns > 0 && m.pricedRuns < m.runs && "*"}</span>
         </button>;
       })}
       </>}
@@ -243,8 +284,17 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
         {detail.reportedWeeks < detail.expectedWeeks && ` Reports for ${detail.reportedWeeks} of ${detail.expectedWeeks} weeks.`}
       </>}</span>
       <span>Timed work only. Parallel runs count separately.</span>
-      <span>{detail.apiMicros === null ? "— API estimate unavailable" : "Estimated API cost · not actual spend"}</span>
+      <span>{detail.apiMicros === null ? "— API estimate unavailable" :
+        `Priced ${detail.pricedRuns.toLocaleString("en-US")} of ${detail.completedRuns.toLocaleString("en-US")} completed runs.`}</span>
+      {detail.models.some(m => m.pricedRuns > 0 && m.pricedRuns < m.runs) && <span>* Some measured runs lack pricing.</span>}
     </div>
+    {series.some(week => week.reportedWeeks > 0) && <>
+      <WeeklyBars series={series} pinned={pinned} select={i => { inspect(null); pin(i); }} />
+      <p className={styles.note}>
+        API estimates use recorded token usage at standard list prices (LiteLLM, 28 Dec 2026), not actual spend.
+        They exclude unpriced runs, native helper usage, premium rates and tool fees. A dash means unavailable.
+      </p>
+    </>}
     {pinned !== null && pinned !== initial && <button type="button" className={styles.reset + " " + styles.scope} onClick={reset}>
       Showing {series[pinned].range} · Reset to {current.range} ×
     </button>}

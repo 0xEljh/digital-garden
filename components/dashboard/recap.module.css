@@ -207,6 +207,24 @@
 .totals small { display: block; color: var(--muted); font: 44 .8125rem/1.55 var(--mono); }
 .notes { margin-top: 1rem; }
 .notes, .note { color: var(--muted); font-size: .8125rem; }
+.weekly { margin-top: 2rem; }
+.weekly .line { font-size: .8125rem; }
+.weekly h2 { font-size: 1.375rem; }
+.weekly button {
+  display: grid;
+  grid-template-columns: 7ch 1fr 9ch 1fr 10ch;
+  gap: .75rem;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--edge);
+  text-align: right;
+}
+.weekly button > :first-child { text-align: left; color: var(--muted); }
+.weekly button:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--panel); }
+.weekly button[aria-pressed="true"] > :first-child { color: var(--bright); }
+.weekly .meter:nth-child(4) i { background: var(--astra); }
+.weekly .meter:empty { background: transparent; }
 
 .chapter {
   margin-top: 2.5rem;
@@ -264,6 +282,17 @@
 }
 .ranking li > :last-child { text-align: end; font-weight: 66; }
 .ranking:last-child i { background: var(--text); }
+.ranking li > :first-child { overflow-wrap: anywhere; }
+.breakdown { margin-top: 1.75rem; }
+.breakdown li {
+  grid-template-columns: 13ch minmax(0, 1fr) 8ch 7ch;
+  gap: .375rem;
+  text-align: end;
+}
+.breakdown li > :first-child { text-align: start; }
+.breakdown li > :last-child { color: var(--muted); font-weight: 44; }
+.breakdown:first-child i { background: var(--dev); }
+.breakdown:last-child i { background: var(--design); }
 .rail { display: flex; gap: 2px; height: 1.5rem; margin: 1.5rem 0 1rem; }
 .rail i, .segments dt::before { background: var(--dev); }
 .rail i:nth-child(2), .segments :nth-child(2) dt::before { background: var(--design); }
@@ -285,8 +314,11 @@
   .id .meter { display: none; }
   .pair { gap: 5%; }
   .ranking li { gap: .5rem; }
+  .breakdown li { font-size: .8125rem; gap: .25rem; }
 }
 @media (max-width: 42rem) {
+  .weekly button { font-size: .8125rem; gap: .375rem; }
+  .weekly .line { margin-bottom: .5rem; }
   .head { padding-bottom: 1rem; }
   .head nav { border-bottom: none; }
   .head a { padding-inline: .75rem; }
@@ -310,6 +342,7 @@
   .totals small { font-size: .75rem; }
   .notes { margin-top: .875rem; }
   .pair { grid-template-columns: 1fr; gap: 2rem; }
+  .breakdown + .breakdown { margin-top: 0; }
   .chapter { margin-top: 2rem; padding-top: 1.5rem; }
   .map { grid-template-columns: 6.5rem minmax(0, 1fr) 6.5rem; }
   .bank button {
@@ -348,9 +381,10 @@
   .caption { gap: 0; }
 }
 @media (max-width: 23.5rem) {
+  .weekly button { font-size: .75rem; gap: .25rem; }
   .graphic[data-weeks="12"] .tick[data-distance="3"] :is(.week, .point) { display: none; }
   .instruct { display: none; }
   .totals { font-size: 1rem; }
   .id .mark { width: .6875rem; height: .6875rem; }
-  .columns:not(.totals) { grid-template-columns: minmax(0, 1fr) 2.875rem 4.625rem 4.25rem; }
+  .columns:not(.totals) { grid-template-columns: minmax(0, 1fr) 2.875rem 4.625rem 4.75rem; }
 }

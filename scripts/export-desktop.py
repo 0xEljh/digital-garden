@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Export 12 completed UTC weeks of desktop durations. Run from the garden root
+"""Export 12 completed UTC weeks of combined foreground time. Run from the garden root
 with Python 3.11+ and system timezone data. The host loader reads AW_DATA_DIR
-(default: aw-data under --scripts-dir). No phone summaries are loaded.
+(default: aw-data under --scripts-dir). Phone events are read from SQLite.
 """
 
 import argparse
 import io
 import json
 import os
+import sqlite3
 import sys
 from collections import Counter, defaultdict
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
 from datetime import UTC, date, datetime, time, timedelta
 from itertools import pairwise
 from pathlib import Path
@@ -19,6 +20,8 @@ from urllib.parse import urlparse
 
 DAY = timedelta(days=1)
 WEEK = 7 * DAY
+HOUR = timedelta(hours=1)
+LABELS = json.loads((Path(__file__).resolve().parents[1] / "lib/dashboard/foreground.json").read_text())
 BROWSERS = {
     "chrome",
     "google chrome",
@@ -40,50 +43,127 @@ BROWSERS = {
 }
 
 
+def browser_family(app):
+    if app in ("firefox", "firefox developer edition", "zen", "zen browser", "librewolf"):
+        return "firefox"
+    return "safari" if app == "safari" else "chrome"
+
+
 def classify(aw, bucket, data):
     if bucket.startswith("aw-watcher-afk_"):
-        return "awake" if data.get("status") == "not-afk" else None
+        return ("awake", None, None) if data.get("status") == "not-afk" else None
     if bucket.startswith("aw-watcher-window_"):
         app = aw.normalize_app_name(data.get("app", ""))
         if app in aw.EXCLUDED_APPS:
             return None
         if app in aw.AI_CHAT_APPS:
-            return "chat"
+            return "chat", aw.ai_chat_app_display_name(app), None
         if app in aw.PLANNING_APPS:
-            return "plan"
-        if app in aw.TERMINAL_APPS or app in aw.CODING_APPS:
-            return "dev"
-        return "browser" if app in BROWSERS else "other"
+            return "plan", None, None
+        if app in aw.TERMINAL_APPS or app == "wezterm-gui":
+            tool = aw.detect_terminal_tool(data.get("title", ""))
+            return "dev", tool if tool in LABELS["tools"] else "Terminal", None
+        if app in aw.CODING_APPS:
+            return "dev", aw.coding_app_display_name(app), None
+        if app in BROWSERS:
+            return "browser", browser_family(app), None
+        return "other", None, None
     if bucket.startswith("aw-watcher-web"):
+        family = bucket.split("_", 1)[0].removeprefix("aw-watcher-web-")
         url = data.get("url", "")
-        if aw.match_ai_chat_site(urlparse(url).hostname or ""):
-            return "web-chat"
+        chat = aw.match_ai_chat_site(urlparse(url).hostname or "")
+        if chat:
+            return "chat", chat, family
         if aw.get_planning_site_name(url):
-            return "web-plan"
-        if aw.get_browser_dev_tool_name(url, data.get("title", "")):
-            return "web-dev"
+            return "plan", None, family
+        tool = aw.get_browser_dev_tool_name(url, data.get("title", ""))
+        if tool:
+            return "dev", tool, family
     return None
 
 
-def active_category(hosts):
-    categories = set()
+def desktop_labels(hosts):
+    categories = defaultdict(set)
     for labels in hosts:
-        if not labels["awake"]:
+        if not labels["awake", None, None]:
             continue
-        categories.update(
-            k for k in ("dev", "plan", "chat", "other", "browser") if labels[k]
-        )
-        if labels["browser"]:
-            categories.update(k for k in ("dev", "plan", "chat") if labels["web-" + k])
-    if not categories:
-        return None
-    # Count a span only once. Conflicting Dev and Design evidence stays unassigned.
-    if "dev" in categories and categories.intersection(("plan", "chat")):
-        return "other"
-    return next((k for k in ("chat", "plan", "dev") if k in categories), "other")
+        browsers = {name for category, name, _ in labels if category == "browser"}
+        matched = set()
+        for category, name, family in labels:
+            if category in ("awake", "browser") or (family and family not in browsers):
+                continue
+            if family:
+                matched.add(family)
+            categories[category].add(name)
+        if browsers - matched:
+            categories["other"].add(None)
+    return categories
 
 
-def reduce_week(aw, load, begin):
+def active_category(categories):
+    # A span with contradictory foreground categories has no single attribution.
+    if "other" in categories:
+        return "other", None
+    if "dev" in categories and ("plan" in categories or "chat" in categories):
+        return "other", None
+    for category, group, mixed, fallback in (
+        ("chat", "chats", "Multiple chats", "Other chat"),
+        ("dev", "tools", "Multiple tools", "Other tools"),
+    ):
+        if category in categories:
+            names = categories[category]
+            name = next(iter(names)) if len(names) == 1 else mixed
+            return category, name if name in LABELS[group] else fallback
+    return ("plan" if "plan" in categories else "other"), None
+
+
+def phone_intervals(aw, db, begin):
+    # Match the phone reducer's daily query window, including its final-event
+    # fallback when the next signal is beyond the 61-minute margin.
+    stop = begin + DAY
+    margin = HOUR + timedelta(minutes=1)
+    lower, upper = begin - margin, stop + margin
+    # Use the index for a coarse date range. ISO strings with different
+    # offsets must be filtered and ordered by instant, not by local time.
+    rows = db.execute("""
+        SELECT observed_at, event_type, payload_json FROM life_events
+        WHERE source = 'phone' AND observed_at >= ? AND observed_at < ?
+    """, ((lower - DAY).isoformat(), (upper + DAY).isoformat()))
+    events = []
+    for stamp, kind, payload in rows:
+        instant = datetime.fromisoformat(stamp).astimezone(UTC)
+        if lower <= instant < upper:
+            events.append((instant, kind, payload))
+    events.sort(key=lambda event: event[0])
+    # Keep excluded events in the sequence: they still end the previous app.
+    for i, (start, kind, raw) in enumerate(events):
+        if kind != "app_foreground":
+            continue
+        data = json.loads(raw or "{}")
+        app = aw.normalize_app_name(data.get("app") or "")
+        package = (data.get("package") or "").lower()
+        if (not app or app in ("system ui", "android system") or package == "com.android.systemui"
+                or "launcher" in app or "launcher" in package):
+            continue
+        if i + 1 < len(events):
+            end = min(events[i + 1][0], start + HOUR)
+        else:
+            end = start.replace(minute=0, second=0, microsecond=0) + HOUR
+        start, end = max(begin, start), min(stop, end)
+        if start >= end:
+            continue
+        if app in aw.AI_CHAT_APPS or app in aw.PHONE_PLANNING_APPS:
+            yield start, end, ("chat", aw.ai_chat_app_display_name(app), None)
+        else:
+            category = aw.phone_app_category(data["app"])
+            if category == "coding":
+                name = {"github": "GitHub", "termius": "Termius"}.get(app, aw.coding_app_display_name(app))
+                yield start, end, ("dev", name, None)
+            else:
+                yield start, end, ("plan" if category == "planning" else "other", None, None)
+
+
+def reduce_week(aw, load, begin, db):
     stop = begin + WEEK
     # Pad the host's date query for sessions crossing midnight, then clip in UTC.
     table = load((begin - 2 * DAY).date(), (stop + DAY).date())
@@ -104,18 +184,44 @@ def reduce_week(aw, load, begin):
                     changes[start].append((host, label, 1))
                     changes[end].append((host, label, -1))
 
-    # Split at UTC day boundaries even when the foreground does not change.
+    for day in range(7):
+        for start, end, label in phone_intervals(aw, db, begin + day * DAY):
+            changes[start].append((None, label, 1))
+            changes[end].append((None, label, -1))
+
+    # Sweep disjoint spans, including at UTC midnight. Each instant counts once.
     boundaries = {begin + n * DAY for n in range(8)}
     state = defaultdict(Counter)
+    phone = Counter()
+    sources = defaultdict(set)
     days = defaultdict(Counter)
+    details = defaultdict(Counter)
     for start, end in pairwise(sorted(boundaries.union(changes))):
         for host, label, delta in changes[start]:
-            state[host][label] += delta
-        category = active_category(state.values())
-        if category:
-            days[start.date()][category] += (end - start).total_seconds()
+            labels = phone if host is None else state[host]
+            labels[label] += delta
+            if not labels[label]:
+                del labels[label]
+        categories = desktop_labels(state.values())
+        if categories:
+            sources[start.date()].add("desktop")
+        for category, name, _ in phone:
+            sources[start.date()].add("phone")
+            categories[category].add(name)
+        if categories:
+            category, name = active_category(categories)
+            duration = (end - start).total_seconds()
+            days[start.date()][category] += duration
+            if name:
+                details[start.date(), category][name] += duration
 
     for day, counts in days.items():
+        def breakdown(category):
+            return [
+                {"name": name, "seconds": round(seconds, 3)}
+                for name, seconds in sorted(details[day, category].items())
+            ]
+
         totals = {
             "dev_time": counts["dev"],
             "planning_time": counts["plan"] + counts["chat"],
@@ -124,13 +230,16 @@ def reduce_week(aw, load, begin):
         }
         yield {
             "period": {"type": "daily", "start_date": day.isoformat()},
+            "partial": len(sources[day]) < 2,
+            "dev_tools_breakdown": breakdown("dev"),
+            "ai_chats_breakdown": breakdown("chat"),
             "summary": {
                 key: {"seconds": round(value, 3)} for key, value in totals.items()
             },
         }
 
 
-def read_desktop(scripts, through):
+def read_activity(scripts, through, phone_db):
     for name in ("aw_common.py", "aw_analytics_export.py"):
         if not (scripts / name).is_file():
             raise FileNotFoundError
@@ -144,11 +253,12 @@ def read_desktop(scripts, through):
     with os.scandir(aw.AW_DATA_DIR):
         pass
     end = datetime.combine(through, time.min, UTC)
-    return [
-        row
-        for weeks_ago in range(12, 0, -1)
-        for row in reduce_week(aw, load_aw_data_for_date_range, end - weeks_ago * WEEK)
-    ]
+    with closing(sqlite3.connect(phone_db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        return [
+            row
+            for weeks_ago in range(12, 0, -1)
+            for row in reduce_week(aw, load_aw_data_for_date_range, end - weeks_ago * WEEK, db)
+        ]
 
 
 def write_export(output, payload):
@@ -166,6 +276,10 @@ def write_export(output, payload):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--phone-db", type=Path,
+        default=Path.home() / ".local/state/personal-telegram-bot/life_events.sqlite3",
+    )
     parser.add_argument(
         "--scripts-dir",
         required=True,
@@ -201,17 +315,17 @@ def main():
     diagnostics = io.StringIO()
     try:
         with redirect_stdout(diagnostics), redirect_stderr(diagnostics):
-            daily = read_desktop(args.scripts_dir, through)
+            daily = read_activity(args.scripts_dir, through, args.phone_db)
         if diagnostics.tell():
             raise ValueError
     except Exception:
-        sys.exit("Desktop export failed: check host scripts and ActivityWatch input.")
+        sys.exit("Activity export failed: check host scripts, ActivityWatch and phone input.")
 
     try:
         write_export(
             args.output,
             {
-                "version": 1,
+                "version": 2,
                 "timezone": "UTC",
                 "through": through.isoformat(),
                 "daily": daily,

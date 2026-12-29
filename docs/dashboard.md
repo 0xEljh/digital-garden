@@ -1,7 +1,7 @@
 # Update the time accounting dashboard
 
 `/dashboard` reads local reports on each request. The page can show agent
-time and ActivityWatch time independently. A missing or invalid report makes
+time and combined desktop and phone activity independently. A missing or invalid report makes
 that part unavailable.
 
 ## Try the sample locally
@@ -23,30 +23,35 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
 ## Import weekly agent totals
 
 1. Prepare a JSON file outside the public directory. Use the following
-   example as the shape for one week. Replace its example prices with your
-   model's API rates for that week.
+   example as the shape for one week. Use the same standard list prices
+   across all weeks. The page labels the price source and snapshot date in
+   `components/dashboard/model-story.tsx`. Update that label if you change the basis.
 
    ```json
    {
-     "version": 2,
+     "version": 3,
      "weeks": [{
         "start": "2025-01-06",
         "completedRuns": 3,
        "models": {
          "Claude Opus 5.5": {
            "seconds": 720, "runs": 2,
-           "tokens": [100000, 300000, 20000, 5000],
-           "usdPerMillion": [5, 0.50, 6.25, 25]
+           "pricing": [{
+             "runs": 2,
+             "tokens": [100000, 300000, 20000, 5000],
+             "usdPerMillion": [5, 0.50, 6.25, 25]
+           }]
          },
          "GPT-6.1 Sol": {
            "seconds": 180, "runs": 1,
-           "tokens": null, "usdPerMillion": null
+           "pricing": []
          }
        },
        "handoffs": [{"from": "Claude Opus 5.5", "to": "GPT-6.1 Sol", "count": 1}],
        "unresolved": 0,
        "userSkills": {"design-docs": 1},
-       "agentSkills": {"research": 2}
+       "agentSkills": {"research": 2},
+       "returningAgents": {}
      }]
    }
    ```
@@ -59,13 +64,20 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
    unrecognized models or runs without reliable timings. Report only measured
    runs in `models`. If none qualify, the dashboard shows unavailable time.
    For a known idle week use `completedRuns: 0`, empty objects for `models`,
-   `userSkills`, and `agentSkills`, an empty `handoffs` array, and `unresolved: 0`.
-3. Use four disjoint token counts and matching USD prices per million tokens,
-   in this order: fresh input, cache reads, cache writes, output. Use zero
-   for a known unused bucket. If you lack usage or prices, set both fields
-   to `null`. Do the same if pricing tiers or cache write durations vary and
-   four rates cannot represent the week. The page marks missing estimates
-   with a dash and withholds period costs when coverage is incomplete.
+   `userSkills`, `agentSkills`, and `returningAgents`, an empty `handoffs` array,
+   and `unresolved: 0`.
+3. Group measured runs with complete usage by rate in `pricing`. Include a run
+   in at most one group. Supply four disjoint token counts and matching USD
+   rates per million tokens: fresh input, cache reads, cache writes, and output.
+   Use zero for a known unused category. Omit runs with unknown costs from
+   `pricing`. Use `[]` if none qualify. The importer rounds once per model
+   per week. The page sums known estimates and shows how many completed runs
+   they cover. A dash means unavailable. An idle week costs zero.
+
+   For the 28 Dec 2026 LiteLLM snapshot, use standard rates without speed,
+   context, or extended cache premiums. Include only the main usage of each
+   measured single-turn run. Exclude separate helper usage and tool fees.
+   These estimates compare weeks at fixed rates. They do not describe invoices.
 4. Count each confirmed cross-model task once in its sender–executor pair.
    Both models must appear in that week. Put unlinked tasks in `unresolved`.
    Keep model versions separate. The model list controls the
@@ -74,29 +86,39 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
    run finished. Exclude standalone PR maintenance sessions and their descendants.
    Keep scheduled tasks and PR notifications within T3 conversations.
 
-   - `userSkills`: Count each distinct skill attached to a human chat message
-     once. Match the `$name` in the message to a recorded OpenCode attachment
-     in the same session during that run. Skip ambiguous matches and never
-     reuse an attachment. Text and slash commands alone do not confirm a load.
-   - `agentSkills`: Count each completed or failed `skill` tool call once.
-     Include calls from provider-native subagents without a T3 run ID. Count
-     each distinct native tool item in the UTC week the call finished, even
-     if several runs used the same subagent. Do not infer parent time or
-     handoffs from those calls. Chat attachments are not tool calls.
+   - `userSkills`: Count each skill once per human message. Match an explicit
+     `$name` to a unique attachment, successful skill call, or successful read
+     of that skill's `SKILL.md` after the request in the same run. For a leading
+     slash command, verify the provider expanded the command template with
+     the same arguments. Skip literal deliveries, prose mentions, and ambiguous
+     matches. Never reuse evidence across messages.
+   - `agentSkills`: Make a private set of primary threads per skill per week.
+     Include completed and failed skill calls and confirmed agent-authored
+     invocations. Count provider-native calls without a T3 run in the week
+     the call finished. Assign specialists and native helpers to the nearest
+     primary thread. Treat independent full-workflow workers as primary threads.
+     Five PR helpers under one primary count once. Ten independent workers
+     that use the skill count ten times. Publish only the set sizes.
+   - `returningAgents`: For each thread and skill, find its most recent earlier
+     week in this snapshot. Group returns by that week and skill. For example,
+     `{"2025-01-06": {"research": 1}}` means one current user of `research`
+     last used it in the week of 6 January. Omit returns from outside the
+     snapshot. Recompute the whole snapshot when it rolls or data changes.
+     The page subtracts only returns from within the selected period.
 
    Use only public names from `lib/dashboard/agents.ts`. Unknown labels and
    extra fields fail validation. For each ranking, use `{}` for no recorded
    uses and `null` for missing telemetry. If any reported week has `null`,
    the period shows that ranking as unavailable. You can still select a week
-   with data. The page shows up to six names per ranking.
+   with data. Select **Show all** to expand a ranking beyond six names.
 6. From the repository root, run `bun scripts/import-dashboard.ts normalized.json`.
    A successful import replaces `data/dashboard.json` with the validated
-   weeks. Each model now contains `seconds`, `runs`, and `apiMicros` (estimated
+   weeks. Each model now contains `seconds`, `runs`, `pricedRuns`, and `apiMicros` (estimated
    USD in millionths, or `null`). Token counts and prices stay out of this file.
    You can supply this aggregate directly. Reload `/dashboard` to verify
    the date range and totals.
 
-## Include ActivityWatch time
+## Combine desktop and phone activity
 
 On the machine that receives the raw watcher exports, run this from the garden
 root with Python 3.11 or later. Point `--scripts-dir` at the directory containing
@@ -106,21 +128,31 @@ the host's `aw_common.py`, `aw_analytics_export.py` and `aw-data/`:
 python3 scripts/export-desktop.py --scripts-dir "$HOME/dotfiles/scripts"
 ```
 
+The exporter reads the phone `life_events` SQLite database in read-only mode.
+Use `--phone-db PATH` to override the default
+`~/.local/state/personal-telegram-bot/life_events.sqlite3`.
 The command replaces `data/desktop.json` atomically. It exports the 12 weeks
 before the current UTC Monday. To replay a period, pass `--through YYYY-MM-DD`
-with the Monday **after** the last week. The report contains `version: 1`,
+with the Monday **after** the last week. The report contains `version: 2`,
 `timezone: "UTC"`, `through` and `daily`. Each day includes `period.start_date`
 and seconds for `dev_time`, `planning_time`, `ai_chat_time` and `total_active_time`.
 The reader ignores older analytics files because they can include phones and
 use a different time zone.
 
-Time counts when a foreground window and a non-away interval overlap on the
-same desktop. Simultaneous desktops count once. Design includes AI chat.
-Conflicting Dev and Design intervals count as Other active. Missing days stay
-missing, and even observed days can be incomplete. The dashboard aligns both
-reports by UTC date and identifies gaps in the selected period.
+Desktop time requires a foreground window and a non-away interval on the
+same host. Web activity also requires the matching browser family in front.
+Phone time runs from a foreground event to the next event, up to one hour.
+For the last event in a day's query, use the end of its clock hour.
+System and launcher events end the previous app without adding time.
 
-Rebuild the home page to refresh its status preview after an export. It uses
-the last completed desktop week. Optional `dev_tools_breakdown` entries on
-each day can supply `name` and `seconds` for Editor, Terminal, Browser or IDE.
-The exporter omits this list. `/dashboard` reads durations on each request.
+Count overlapping intervals once across all devices. This limits each hour
+to 60 minutes. Conflicting categories count as Other active. Design includes
+AI chat. Days with activity from only one source have `partial: true`.
+Days with no qualifying intervals stay missing. Even a day with both sources
+can have gaps.
+
+Use only names from `lib/dashboard/foreground.json` in `dev_tools_breakdown`
+and `ai_chats_breakdown`. Each entry contains `name` and `seconds`. Shares
+use all Dev time or all AI chat time as the denominator. The home page shows
+the top three in each group for the last completed week. The first request
+after 20 minutes triggers a background refresh.

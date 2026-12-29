@@ -1,0 +1,12 @@
+{
+  "tools": [
+    "T3 Code", "GitHub", "Claude Code", "OpenCode", "Terminal", "Editor", "IDE", "Browser",
+    "Neovim", "Vim", "VS Code", "Cursor", "Xcode", "Jupyter", "Marimo", "Localhost",
+    "Hugging Face", "Google Colab", "Devin", "Kimi Code", "Gemini CLI", "SSH", "LazyGit",
+    "Termius", "Other tools", "Multiple tools"
+  ],
+  "chats": [
+    "Claude", "ChatGPT", "Gemini", "AI Studio", "Grok", "Perplexity", "T3", "Copilot",
+    "Poe", "Phind", "Z.ai Chat", "Other chat", "Multiple chats"
+  ]
+}

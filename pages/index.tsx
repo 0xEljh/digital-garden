@@ -36,7 +36,7 @@ const HeroSection = ({
 
   return (
     <Stack p={4} alignItems="center" gap={6}>
-      <Stack alignItems="center">
+      <Stack alignItems="center" maxW="full">
         <Link href="/dashboard" aria-label="Open activity stats">
           <HydratedFlickeringAsciiImage
             imagePath="/emiya_kiritsugu-small.png"
@@ -233,6 +233,7 @@ export const getStaticProps: GetStaticProps<HomeProps> = async () => {
   const analyticsData = await readDashboardPreview(join(process.cwd(), "data"));
 
   return {
+    revalidate: 1200,
     props: {
       latestEntries,
       latestPosts,

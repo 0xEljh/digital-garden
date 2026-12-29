@@ -8,13 +8,14 @@ import { report } from "./report";
 
 const opus = "Claude Opus 5.5";
 const sol = "GPT-6.1 Sol";
-const usage = { seconds: 30, runs: 1, apiMicros: 4500 };
+const usage = { seconds: 30, runs: 1, pricedRuns: 1, apiMicros: 4500 };
 const week = {
   start: "2024-12-30",
   completedRuns: 3,
-  models: { [opus]: usage, [sol]: { ...usage, seconds: 90, runs: 2 } },
+  models: { [opus]: usage, [sol]: { ...usage, seconds: 90, runs: 2, pricedRuns: 2 } },
   handoffs: [{ from: opus, to: sol, count: 2 }],
   unresolved: 1,
+  returningAgents: {},
   agentSkills: { research: 2, "design-review": 1 },
   userSkills: { research: 1 },
 };
@@ -29,8 +30,27 @@ const weeks = [
 ];
 
 describe("weekly public recap", () => {
+  test("counts each primary once in the selection, including returns after a quiet week", () => {
+    const rows = weeks.map((w, i) => ({
+      ...w, agentSkills: { pr: [1, 2, 0, 1][i] },
+      returningAgents: i === 1 ? { [week.start]: { pr: 1 } } : i === 3 ? { [weeks[1].start]: { pr: 1 } } : {},
+    }));
+    const input = parseWeeks({ version: 3, weeks: rows });
+    const data = report(input, [], "4")!;
+    expect(data.current.agentSkills).toEqual([{ name: "pr", count: 2 }]);
+    expect(data.series.map(w => w.agentSkills?.[0]?.count ?? 0)).toEqual([1, 2, 0, 1]);
+    expect(report(input, [], "1")!.current.agentSkills).toEqual([{ name: "pr", count: 1 }]);
+    for (const invalid of [
+      { [week.start]: { pr: 1 } }, // The first week's only thread already returned in week two.
+      { [weeks[1].start]: { pr: 2 } },
+      { [weeks[3].start]: { pr: 1 } },
+      { [weeks[1].start]: { secret: 0 } },
+    ]) {
+      expect(() => parseWeeks({ version: 3, weeks: [...rows.slice(0, 3), { ...rows[3], returningAgents: invalid }] })).toThrow();
+    }
+  });
   test("weights shares by active time, averages by run and counts each linked task once", () => {
-    const data = report(parseWeeks({ version: 2, weeks }), [], ["1", "1"])!;
+    const data = report(parseWeeks({ version: 3, weeks }), [], ["1", "1"])!;
     expect(data.period).toBe(4);
     expect(data.range).toBe("30 Dec 2024–26 Jan 2025");
     const total = data.current;
@@ -53,17 +73,17 @@ describe("weekly public recap", () => {
       { ...weeks[1], agentSkills: {}, userSkills: { research: 3 } },
       ...weeks.slice(2),
     ];
-    const data = report(parseWeeks({ version: 2, weeks: rows }), [], "4")!;
+    const data = report(parseWeeks({ version: 3, weeks: rows }), [], "4")!;
     expect(data.current.userSkills).toBeNull();
     expect(data.current.agentSkills).toContainEqual({ name: "research", count: 4 });
     expect(data.series[1]).toMatchObject({ userSkills: [{ name: "research", count: 3 }], agentSkills: [] });
-    const missing = report(parseWeeks({ version: 2, weeks: [{ ...week, agentSkills: null }] }), [], "1")!;
+    const missing = report(parseWeeks({ version: 3, weeks: [{ ...week, agentSkills: null }] }), [], "1")!;
     expect(missing.current).toMatchObject({ userSkills: [{ name: "research", count: 1 }], agentSkills: null });
   });
 
   test("native child skill calls can be observed without measured parent time", () => {
     const row = { ...week, models: {}, handoffs: [], userSkills: null, agentSkills: { "implementation-review": 2 } };
-    const data = report(parseWeeks({ version: 2, weeks: [row] }), [], "1")!;
+    const data = report(parseWeeks({ version: 3, weeks: [row] }), [], "1")!;
     expect(data.current).toMatchObject({
       seconds: null, userSkills: null, agentSkills: [{ name: "implementation-review", count: 2 }],
     });
@@ -71,7 +91,7 @@ describe("weekly public recap", () => {
 
   test("one week keeps the comparison out of totals and handles an idle week", () => {
     const idle = { ...week, start: "2025-01-06", completedRuns: 0, unresolved: 0, models: {}, handoffs: [], agentSkills: {}, userSkills: {} };
-    const data = report(parseWeeks({ version: 2, weeks: [week, idle] }), [], "1")!;
+    const data = report(parseWeeks({ version: 3, weeks: [week, idle] }), [], "1")!;
     expect(data.series.map(s => s.seconds)).toEqual([120, 0]);
     expect(data.current).toMatchObject({ seconds: 0, averageSeconds: null, handoffCount: 0 });
     expect(data.current.models.every(m => m.share === 0)).toBe(true);
@@ -81,19 +101,19 @@ describe("weekly public recap", () => {
   test("unsupported runs and absent skill telemetry never imply zero activity or spend", () => {
     const gap = { ...week, start: "2025-01-06", completedRuns: 308, unresolved: 0,
       models: {}, handoffs: [], agentSkills: {}, userSkills: null };
-    const input = parseWeeks({ version: 2, weeks: [week, gap, ...weeks.slice(2)] });
+    const input = parseWeeks({ version: 3, weeks: [week, gap, ...weeks.slice(2)] });
     const data = report(input, [], "4")!;
     expect(data.series[1]).toMatchObject({
       available: false, completedRuns: 308, seconds: null, apiMicros: null, userSkills: null,
     });
     expect(data.current).toMatchObject({
-      available: true, measuredRuns: 7, completedRuns: 315, seconds: 480, apiMicros: null, userSkills: null,
+      available: true, measuredRuns: 7, completedRuns: 315, seconds: 480, pricedRuns: 7, apiMicros: 22500, userSkills: null,
     });
-    expect(data.current.models.every(m => m.apiMicros === null)).toBe(true);
+    expect(data.current.models.find(m => m.name === opus)?.apiMicros).toBe(9000);
   });
 
   test("the calendar spans both reports without shifting older measurements into newer weeks", () => {
-    const agent = parseWeeks({ version: 2, weeks });
+    const agent = parseWeeks({ version: 3, weeks });
     const days = ["2024-11-18", "2025-02-09"].map(date => ({
       start: Date.parse(date), total: 300, dev: 120, design: 60, chat: 30,
     }));
@@ -102,7 +122,7 @@ describe("weekly public recap", () => {
     expect(data.range).toBe("18 Nov 2024–9 Feb 2025");
     expect(data.series).toHaveLength(12);
     expect(data.series.map(w => w.seconds)).toEqual([null, null, null, null, null, null, 120, 120, 120, 240, null, null]);
-    expect(data.current).toMatchObject({ reportedWeeks: 4, seconds: 600, apiMicros: null });
+    expect(data.current).toMatchObject({ reportedWeeks: 4, seconds: 600, pricedRuns: 10, apiMicros: 31500 });
     expect(data.current.activity?.seconds).toBe(600);
     expect(report(agent, days, "1")?.current.seconds).toBeNull();
     // A successful export with no observations still anchors the calendar.
@@ -113,18 +133,20 @@ describe("weekly public recap", () => {
   });
 
   test("prices disjoint token buckets before rounding; missing pricing remains unknown", () => {
-    const row = { seconds: 30, runs: 1, tokens: [100, 50, 60, 20], usdPerMillion: [5, 0.5, 6.25, 25] };
-    const source = { ...week, models: { [opus]: row, [sol]: { seconds: 90, runs: 1, tokens: null, usdPerMillion: null } } };
-    const result = parseWeeks({ version: 2, weeks: [source] }, "normalized");
-    expect(result[0].models[opus]?.apiMicros).toBe(1400);
+    const bucket = { runs: 1, tokens: [100, 51, 60, 20], usdPerMillion: [5, 0.5, 6.25, 25] };
+    const row = { seconds: 30, runs: 3, pricing: [bucket, { ...bucket, usdPerMillion: [1, .5, 0, 2] }] };
+    const source = { ...week, completedRuns: 4, models: { [opus]: row, [sol]: { seconds: 90, runs: 1, pricing: [] } } };
+    const result = parseWeeks({ version: 3, weeks: [source] }, "normalized");
+    expect(result[0].models[opus]?.apiMicros).toBe(1566);
     expect(JSON.stringify(result)).not.toContain("tokens");
-    expect(report(result, [], "1")!.current.apiMicros).toBeNull();
+    expect(report(result, [], "1")!.current).toMatchObject({ apiMicros: 1566, pricedRuns: 2, measuredRuns: 4 });
+    expect(result[0].models[sol]?.apiMicros).toBeNull();
     for (const invalid of [
       { tokens: [1, -2, 0, 3] }, { usdPerMillion: [5, -1, 1, 1] },
-      { tokens: [1, 2, 3] }, { usdPerMillion: null },
+      { tokens: [1, 2, 3] }, { usdPerMillion: null }, { runs: 4 },
     ]) {
-      const models = { ...source.models, [opus]: { ...row, ...invalid } };
-      expect(() => parseWeeks({ version: 2, weeks: [{ ...source, models }] }, "normalized")).toThrow();
+      const models = { ...source.models, [opus]: { ...row, pricing: [{ ...bucket, ...invalid }] } };
+      expect(() => parseWeeks({ version: 3, weeks: [{ ...source, models }] }, "normalized")).toThrow();
     }
   });
 
@@ -136,14 +158,16 @@ describe("weekly public recap", () => {
       { models: { [opus]: { ...usage, seconds: -1 } } },
       { models: { [opus]: { ...usage, runs: 0 } } },
       { models: { [opus]: { ...usage, apiMicros: Infinity } } },
+      ...[{ pricedRuns: 2 }, { pricedRuns: 0 }, { apiMicros: null }].map(change =>
+        ({ ...week, models: { ...week.models, [opus]: { ...usage, ...change } } })),
       { models: { unknown: usage } }, { completedRuns: 2 }, { completedRuns: undefined },
       { handoffs: [{ from: opus, to: opus, count: 1 }] },
       { handoffs: [{ from: opus, to: "unknown", count: 1 }] },
       { handoffs: [...week.handoffs, ...week.handoffs] },
     ]) {
-      expect(() => parseWeeks({ version: 2, weeks: [{ ...week, ...invalid }] })).toThrow();
+      expect(() => parseWeeks({ version: 3, weeks: [{ ...week, ...invalid }] })).toThrow();
     }
-    expect(() => parseWeeks({ version: 2, weeks: [week, weeks[2]] })).toThrow();
+    expect(() => parseWeeks({ version: 3, weeks: [week, weeks[2]] })).toThrow();
   });
 });
 
@@ -160,19 +184,20 @@ test("the reader projects only matching ActivityWatch summaries and each input f
       top_apps: [{ name: "private" }],
     });
     const aw = join(dir, "desktop.json");
-    const header = { version: 1, timezone: "UTC", through: "2025-01-27" };
+    const header = { version: 2, timezone: "UTC", through: "2025-01-27" };
     const agents = join(dir, "dashboard.json");
     await writeFile(join(dir, "250127_aw_analytics.json"), JSON.stringify({ daily: [day("2025-01-26")] }));
     expect(await readDashboard(dir, "1")).toBeNull();
-    await writeFile(aw, JSON.stringify({ ...header, daily: [day("2025-01-19"), day("2025-01-20"), day("2025-01-26")] }));
+    await writeFile(aw, JSON.stringify({ ...header, daily: [day("2025-01-19"), { ...day("2025-01-20"), partial: true }, day("2025-01-26")] }));
     await writeFile(agents, "malformed");
     const desktop = await readDashboard(dir, "1");
     expect(desktop?.current.activity?.seconds).toBe(600);
+    expect(desktop?.current.activity?.partialDays).toBe(1);
     expect(desktop?.current.activity?.segments.map(s => s.seconds)).toEqual([120, 240, 240]);
     expect(desktop?.series.map(s => [s.activity?.seconds, s.seconds])).toEqual([[300, null], [600, null]]);
     expect(desktop?.current.activity?.chatSeconds).toBe(90);
     expect(JSON.stringify(desktop)).not.toContain("private");
-    await writeFile(agents, JSON.stringify({ version: 2, weeks }));
+    await writeFile(agents, JSON.stringify({ version: 3, weeks }));
     const joined = await readDashboard(dir, "1");
     expect(joined?.series.map(s => s.activity?.seconds)).toEqual([300, 600]);
     for (const invalid of [
@@ -199,23 +224,30 @@ test("home uses the last completed desktop week, even with missing days", async 
       ai_chats_breakdown: [{ name: "private", seconds: 45 }],
     });
     const path = join(dir, "desktop.json");
-    const header = { version: 1, timezone: "UTC", through: "2025-01-20" };
+    const header = { version: 2, timezone: "UTC", through: "2025-01-20" };
     const minimal = day("2025-01-14", 1800);
     await writeFile(path, JSON.stringify({ ...header, daily: [minimal] }));
-    expect(await readDashboardPreview(dir)).toEqual({
-      weekEnding: "19 Jan 2025", daysIncluded: 1, activeHours: 0.5, topTools: [],
+    expect(await readDashboardPreview(dir)).toMatchObject({
+      weekEnding: "19 Jan 2025", daysIncluded: 1, activeHours: 0.5, tools: [], chats: [],
     });
     await writeFile(path, JSON.stringify({
       ...header, daily: [day("2025-01-12", 3600), minimal, {
         ...day("2025-01-13", 1800),
         dev_tools_breakdown: [{ name: "Editor", seconds: 90 }, { name: "Terminal", seconds: 30 },
           { name: "Private project", seconds: 500 }],
+        ai_chats_breakdown: [{ name: "Claude", seconds: 45 }],
       }],
     }));
-    expect(await readDashboardPreview(dir)).toEqual({
+    const preview = await readDashboardPreview(dir);
+    expect(preview).toMatchObject({
       weekEnding: "19 Jan 2025", daysIncluded: 2, activeHours: 1,
-      topTools: [{ name: "Editor", value: 75 }, { name: "Terminal", value: 25 }],
+      tools: [{ name: "Editor", seconds: 90 }, { name: "Terminal", seconds: 30 }],
+      chats: [{ name: "Claude", seconds: 45 }], devSeconds: 240, chatSeconds: 90,
     });
+    const activity = (await readDashboard(dir, "1"))!.current.activity!;
+    expect(activity.tools).toEqual(preview!.tools);
+    expect(activity.chats).toEqual(preview!.chats);
+    expect(JSON.stringify(activity)).not.toMatch(/private/i);
     await writeFile(path, "malformed");
     expect(await readDashboardPreview(dir)).toBeNull();
   } finally {

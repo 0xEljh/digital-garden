@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { dateMs, dayMs, parseWeeks } from "./agents";
-import { report } from "./report";
+import { foreground, report } from "./report";
+import labels from "./foreground.json";
 
 async function readJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, "utf8"));
@@ -14,10 +15,19 @@ function seconds(value: unknown) {
   return value;
 }
 
+function breakdown(raw: unknown, allowed: string[], limit: number) {
+  if (!Array.isArray(raw)) return [];
+  const entries = raw.flatMap(item => allowed.includes(item?.name) && Number.isFinite(item.seconds) && item.seconds > 0
+    ? [{ name: String(item.name), seconds: Number(item.seconds) }] : []);
+  const sum = entries.reduce((n, item) => n + item.seconds, 0);
+  if (new Set(entries.map(item => item.name)).size !== entries.length || sum > limit + .001 * entries.length) return [];
+  return entries;
+}
+
 async function readActivity(dir: string) {
   // Legacy dated analytics add phone time and group by local date.
   const raw = await readJson(join(dir, "desktop.json"));
-  if (!raw || typeof raw !== "object" || !("version" in raw) || raw.version !== 1 ||
+  if (!raw || typeof raw !== "object" || !("version" in raw) || raw.version !== 2 ||
       !("timezone" in raw) || raw.timezone !== "UTC" || !("through" in raw) ||
       !("daily" in raw) || !Array.isArray(raw.daily)) {
     throw Error("Expected a UTC desktop report");
@@ -25,7 +35,7 @@ async function readActivity(dir: string) {
   const through = dateMs(raw.through);
   if (through > Date.now() || new Date(through).getUTCDay() !== 1) throw Error("Invalid desktop week");
   const seen = new Set<number>();
-  const days = raw.daily.map(({ period, summary, dev_tools_breakdown }) => {
+  const days = raw.daily.map(({ period, summary, partial = false, dev_tools_breakdown, ai_chats_breakdown }) => {
     const start = dateMs(period.start_date);
     if (start >= through || start < through - 84 * dayMs || seen.has(start) ||
         (period.type !== undefined && period.type !== "daily")) {
@@ -36,8 +46,11 @@ async function readActivity(dir: string) {
     const design = seconds(summary.planning_time.seconds);
     const chat = seconds(summary.ai_chat_time.seconds);
     const total = seconds(summary.total_active_time.seconds);
-    if (chat > design || dev + design > total + 1) throw Error("Invalid desktop totals");
-    return { start, dev, design, chat, total, tools: dev_tools_breakdown as unknown };
+    if (typeof partial !== "boolean" || chat > design || dev + design > total + .0011) throw Error("Invalid activity totals");
+    return { start, dev, design, chat, total, partial,
+      tools: breakdown(dev_tools_breakdown, labels.tools, dev),
+      chats: breakdown(ai_chats_breakdown, labels.chats, chat),
+    };
   });
   return { through, days };
 }
@@ -46,27 +59,16 @@ export async function readDashboardPreview(dir: string) {
   const report = await readActivity(dir).catch(() => null);
   if (!report) return null;
   const window = report.days.filter(d => d.start >= report.through - 7 * dayMs);
-  if (!window.length) return null;
-  const tools = new Map<string, number>();
-  let total = 0;
-  for (const { tools: entries } of window) {
-    if (!Array.isArray(entries)) continue;
-    for (const item of entries) {
-      const name = item?.name;
-      if (!["Editor", "Terminal", "Browser", "IDE"].includes(name) ||
-          !Number.isFinite(item.seconds) || item.seconds <= 0 || item.seconds > 86400) continue;
-      tools.set(name, (tools.get(name) ?? 0) + item.seconds);
-      total += item.seconds;
-    }
-  }
+  const activity = foreground(window);
+  if (!activity) return null;
   return {
     weekEnding: new Date(report.through - dayMs).toLocaleDateString("en-GB", {
       day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
     }),
-    daysIncluded: window.length,
-    activeHours: window.reduce((sum, d) => sum + d.total, 0) / 3600,
-    topTools: [...tools].sort((a, b) => b[1] - a[1]).slice(0, 4)
-      .map(([name, seconds]) => ({ name, value: seconds / total * 100 })),
+    daysIncluded: window.length, partialDays: activity.partialDays,
+    activeHours: activity.seconds / 3600,
+    devSeconds: activity.devSeconds, chatSeconds: activity.chatSeconds,
+    tools: activity.tools.slice(0, 3), chats: activity.chats.slice(0, 3),
   };
 }
 
