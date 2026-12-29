@@ -1,9 +1,28 @@
 import { useState } from "react";
+import { Tooltip } from "@/components/ui/tooltip";
 import type { Report, Summary } from "@/lib/dashboard/report";
+import { skillInfo } from "@/lib/dashboard/skills";
 import { percent, time } from "./display";
 import { Handoffs } from "./handoffs";
 import { ModelStory } from "./model-story";
 import styles from "./recap.module.css";
+
+function SkillName({ name }: { name: string }) {
+  const { href, description } = skillInfo(name);
+  return <Tooltip
+    content={href ? description : `${description} No public source available.`}
+    openDelay={200} interactive closeOnScroll={false}
+    positioning={{ placement: "right", flip: false, overflowPadding: 12, hideWhenDetached: true }}
+    contentProps={{
+      bg: "surface.panel", color: "text.body", borderWidth: "1px", borderColor: "edge.default",
+      maxW: "min(20rem, var(--available-width))", overflowWrap: "anywhere", fontSize: "sm", lineHeight: "1.4", p: 2,
+    }}
+  >
+    {href
+      ? <a className={styles.skill} href={href}>{name}</a>
+      : <span className={styles.skill} tabIndex={0}>{name}</span>}
+  </Tooltip>;
+}
 
 function Ranking({ title, rows }: { title: string; rows: Summary["userSkills"] }) {
   const [expanded, expand] = useState(false);
@@ -13,13 +32,17 @@ function Ranking({ title, rows }: { title: string; rows: Summary["userSkills"] }
     {rows?.length === 0 && <p className={styles.note}>No recorded uses.</p>}
     <ol aria-label={title}>
       {rows?.slice(0, expanded ? undefined : 6).map(({ name, count }) => <li key={name}>
-        <span>{name}</span>
+        <SkillName name={name} />
         <span className={styles.meter}><i style={{ width: `${100 * count / rows[0].count}%` }} /></span>
         <span>{count}</span>
       </li>)}
     </ol>
     {rows && rows.length > 6 && <button type="button" className={styles.reset} aria-expanded={expanded}
-      aria-label={`${expanded ? "Collapse" : "Show all"} ${title}`} onClick={() => expand(!expanded)}>
+      aria-label={`${expanded ? "Collapse" : "Show all"} ${title}`}
+      onClick={({ currentTarget, detail }) => {
+        expand(!expanded);
+        if (!detail) requestAnimationFrame(() => currentTarget.scrollIntoView({ block: "nearest" }));
+      }}>
       {expanded ? "Show top six" : `Show all ${rows.length}`}
     </button>}
   </div>;
@@ -83,21 +106,14 @@ export function Recap({ data }: { data: Report }) {
     {summary.available && <Handoffs key={summary.range} summary={summary} />}
     {summary.reportedWeeks > 0 &&
       <section className={styles.chapter}>
-        <p className={styles.note}>
-          {summary.range} UTC
-          {summary.reportedWeeks < summary.expectedWeeks && ` · ${summary.reportedWeeks} of ${summary.expectedWeeks} weeks reported`}
-          {" · Each ranking uses its own scale."}
-        </p>
+        {summary.reportedWeeks < summary.expectedWeeks && <p className={styles.note}>
+          {summary.reportedWeeks} of {summary.expectedWeeks} weeks reported
+        </p>}
         <div className={styles.pair} key={summary.range}>
           <Ranking title="user-invoked skills" rows={summary.userSkills} />
           <Ranking title="agent-invoked skills" rows={summary.agentSkills} />
         </div>
-        <p className={styles.note}>
-          I count a skill once per message I send, including recognized slash commands.
-          Agent counts show how many primary threads used each skill in this period.
-          Full-workflow workers count separately. Helpers count with their parent.
-          Only public names appear here. Standalone PR maintenance is excluded.
-        </p>
+        <p className={styles.note}>Review automation excluded. Deduplicated for subagent calls.</p>
       </section>
     }
     <Activity activity={summary.activity} weeks={pinned === null ? data.period : 1} />
