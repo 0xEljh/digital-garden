@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { Report, Summary } from "@/lib/dashboard/report";
 import { skillInfo } from "@/lib/dashboard/skills";
-import { percent, time } from "./display";
+import { Duration, percent } from "./display";
 import { Handoffs } from "./handoffs";
 import { ModelStory } from "./model-story";
 import { PeakDays } from "./peak-days";
@@ -53,26 +53,26 @@ function Ranking({ title, rows }: { title: string; rows: Summary["userSkills"] }
   </div>;
 }
 
-function Breakdown({ title, total, rows }: {
-  title: string; total: number; rows: NonNullable<Summary["activity"]>["tools"];
+function Breakdown({ title, total, rows, weeks }: {
+  title: string; total: number; rows: NonNullable<Summary["activity"]>["tools"]; weeks: number;
 }) {
   return <div className={`${styles.ranking} ${styles.breakdown}`}>
-    <div className={styles.line}><h2>{title}</h2><span>{time(total)}</span></div>
+    <div className={styles.line}><h2>{title}</h2><Duration seconds={total} weeks={weeks} /></div>
     {total && rows.length ? <ol aria-label={title}>
       {rows.slice(0, 5).map(({ name, seconds }) => <li key={name}>
         <span>{name}</span>
         <span className={styles.meter}><i style={{ width: `${Math.min(100, 100 * seconds / total)}%` }} /></span>
-        <span>{time(seconds)}</span><span>{percent(Math.min(1, seconds / total))}</span>
+        <Duration seconds={seconds} weeks={weeks} /><span>{percent(Math.min(1, seconds / total))}</span>
       </li>)}
     </ol> : <p className={styles.note}>{total ? "Breakdown unavailable." : "No recorded time."}</p>}
   </div>;
 }
 
-function Activity({ activity }: { activity: Summary["activity"] }) {
+function Activity({ activity, weeks }: { activity: Summary["activity"]; weeks: number }) {
   return <section className={styles.chapter}>
     <div className={styles.line}>
       <h2>active time</h2>
-      {activity && <span>{time(activity.seconds)}</span>}
+      {activity && <Duration seconds={activity.seconds} weeks={weeks} />}
     </div>
     {activity ? <>
       <div className={styles.rail} aria-hidden="true">
@@ -80,14 +80,14 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
       </div>
       <dl className={styles.segments}>
         {activity.segments.map(segment => <div key={segment.name}>
-          <dt>{segment.name}</dt><dd>{time(segment.seconds)} <span>
+          <dt>{segment.name}</dt><dd><Duration seconds={segment.seconds} weeks={weeks} /><span>
             {percent(activity.seconds ? segment.seconds / activity.seconds : 0)}
           </span></dd>
         </div>)}
       </dl>
       <div className={styles.pair}>
-        <Breakdown title="dev tools" rows={activity.tools} total={activity.devSeconds} />
-        <Breakdown title="AI chat" rows={activity.chats} total={activity.chatSeconds} />
+        <Breakdown title="dev tools" rows={activity.tools} total={activity.devSeconds} weeks={weeks} />
+        <Breakdown title="AI chat" rows={activity.chats} total={activity.chatSeconds} weeks={weeks} />
       </div>
     </> : <p className={styles.note}>No activity report for this period.</p>}
   </section>;
@@ -98,6 +98,8 @@ export function Recap({ data }: { data: Report }) {
   const initial = data.period === 1 && series.length === 2 ? 1 : null;
   const [pinned, pin] = useState<number | null>(initial);
   const summary = pinned === null ? current : series[pinned];
+  // Count each week with observations once, even when only part of a day was recorded.
+  const activityWeeks = summary.expectedWeeks === 1 ? 1 : series.filter(week => week.activity).length;
   return <>
     <ModelStory {...{ current, series, initial, pinned, pin }} />
     {series.some(week => week.reportedWeeks) && <PeakDays summary={summary} />}
@@ -111,6 +113,6 @@ export function Recap({ data }: { data: Report }) {
         <p className={styles.note}>Review automation excluded. Deduplicated for subagent calls.</p>
       </section>
     }
-    <Activity activity={summary.activity} />
+    <Activity activity={summary.activity} weeks={activityWeeks} />
   </>;
 }

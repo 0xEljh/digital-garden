@@ -1,5 +1,30 @@
 import { expect, test } from "@playwright/test";
 
+test("weekly averages follow the displayed period and disappear for individual weeks", async ({ page }) => {
+  await page.goto("/dashboard?weeks=4");
+  const chart = page.getByRole("slider");
+  const tools = page.getByRole("list", { name: "dev tools" });
+  const opus = page.getByRole("button", { name: /^Trace Claude Opus/ });
+  await expect(page.getByText("25h 44m/week")).toBeVisible();
+  await expect(opus.getByText("8h 41m/week")).toBeVisible();
+  await expect(tools.getByText("0h 30m/week")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Peak days" })).not.toContainText("/week");
+  await chart.hover();
+  await expect(opus).not.toContainText("/week");
+  await expect(tools.getByText("0h 30m/week")).toBeVisible();
+  await chart.press("End");
+  await expect(page.getByText(/\/week/)).toHaveCount(0);
+  await chart.press("Escape");
+  await expect(opus.getByText("8h 41m/week")).toBeVisible();
+  await expect(tools.getByText("0h 30m/week")).toBeVisible();
+  await page.getByRole("link", { name: "12 weeks" }).click();
+  await expect(page.getByText("20h 48m/week")).toBeVisible();
+  await expect(tools.getByText("0h 10m/week")).toBeVisible();
+  await page.getByRole("link", { name: "1 week", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Next week" })).toBeDisabled();
+  await expect(page.getByText(/\/week/)).toHaveCount(0);
+});
+
 test("weekly usage lines select the same week as the rankings and tools", async ({ page, isMobile }) => {
   await page.goto("/dashboard?weeks=4");
   const chart = page.getByRole("group", { name: "Weekly agent hours and API estimates" });

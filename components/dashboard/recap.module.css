@@ -173,6 +173,7 @@
 .row[data-highlight="true"], .row[aria-pressed="true"] { background: var(--panel); }
 .id { display: flex; align-items: center; gap: .625rem; }
 .long { min-width: min(15.5ch, 80%); overflow-wrap: anywhere; }
+.short { display: none; }
 .meter {
   display: block;
   flex: 1;
@@ -203,7 +204,10 @@
 .controls .reset:disabled { color: var(--text); }
 .controls button[aria-disabled="true"] { color: var(--rule); cursor: default; }
 .controls button:enabled:not([aria-disabled="true"]):is(:hover, :focus-visible) { background: var(--panel); }
-.totals small { display: block; color: var(--muted); font: 44 .8125rem/1.55 var(--mono); }
+.totals small, .duration small { display: block; color: var(--muted); font: 44 .8125rem/1.55 var(--mono); }
+.duration small { font-size: .75rem; line-height: 1.35; white-space: nowrap; }
+.line .duration { text-align: end; }
+.totals:has(.duration small) { align-items: start; }
 .notes { margin-top: 1rem; }
 .notes:empty { display: none; }
 .notes, .note { color: var(--muted); font-size: .8125rem; }
@@ -332,11 +336,12 @@ button.skill { text-align: start; text-decoration-style: dotted; }
 .skill:is(:hover, :focus-visible) { color: var(--bright); text-decoration-color: currentColor; }
 .breakdown { margin-top: 1.75rem; }
 .breakdown li {
-  grid-template-columns: 13ch minmax(0, 1fr) 8ch 7ch;
+  grid-template-columns: 13ch minmax(0, 1fr) 6rem 7ch;
   gap: .375rem;
   text-align: end;
 }
 .breakdown li > :first-child { text-align: start; }
+.breakdown li:has(small) { min-height: 2.75rem; }
 .breakdown li > :last-child { color: var(--muted); font-weight: 44; }
 .breakdown:first-child i { background: var(--dev); }
 .breakdown:last-child i { background: var(--design); }
@@ -347,8 +352,8 @@ button.skill { text-align: start; text-decoration-style: dotted; }
 .segments { display: flex; justify-content: space-between; margin: 0 0 1.5rem; }
 .segments dt { display: flex; align-items: center; gap: .5rem; }
 .segments dt::before { content: ""; width: .625rem; height: .625rem; }
-.segments dd { margin: .5rem 0 0; font-size: 1.125rem; }
-.segments dd span { margin-left: .5rem; color: var(--muted); font-size: .875rem; }
+.segments dd { display: flex; align-items: baseline; gap: .75rem; margin: .5rem 0 0; font-size: 1.125rem; }
+.segments dd > :last-child { color: var(--muted); font-size: .875rem; }
 
 @media (max-width: 62rem) {
   .graphic[data-weeks="12"] .pointName { display: none; }
@@ -398,7 +403,7 @@ button.skill { text-align: start; text-decoration-style: dotted; }
   .tick[data-edge="true"] .point { padding-inline: .2rem; }
   .graphic[data-weeks="2"] .tick:first-of-type .week { transform: translate(-28%, -50%); }
   .graphic[data-weeks="12"] .tick:not([data-active="true"]):not([data-edge="true"]) .point { padding: .125rem; }
-  .columns { grid-template-columns: minmax(0, 1fr) 3.625rem 5.25rem 5.25rem; }
+  .columns { grid-template-columns: minmax(0, 1fr) 3.625rem 6.25rem 5.25rem; }
   .avg { display: none; }
   .key { display: grid; padding-top: .75rem; color: var(--muted); font-size: .75rem; }
   .totals { grid-template-columns: repeat(3, auto); font-size: 1.125rem; padding-top: 0; }
@@ -423,7 +428,7 @@ button.skill { text-align: start; text-decoration-style: dotted; }
   .bank[data-side="executed"] i { grid-column: 1; }
   .bank button > span:first-child { gap: .25rem; }
   .bank button .mark { width: .625rem; height: .625rem; }
-  .segments { display: grid; width: 100%; gap: .75rem; }
+  .segments { display: grid; width: 100%; gap: .75rem; justify-content: stretch; }
   .segments > div { display: flex; gap: .625rem; align-items: baseline; justify-content: space-between; }
   .segments dd { margin: 0; font-size: .9375rem; }
 }
@@ -438,7 +443,7 @@ button.skill { text-align: start; text-decoration-style: dotted; }
   .head a { font-size: .875rem; padding-inline: .625rem; }
   .long { min-width: 0; text-wrap: balance; }
   .row { font-size: .8125rem; }
-  .columns:not(.totals) { grid-template-columns: minmax(0, 1fr) 3rem 4.875rem 4.625rem; }
+  .columns:not(.totals) { grid-template-columns: minmax(0, 1fr) 3rem 6rem 5rem; }
   .reset { font-size: .75rem; }
   .id { gap: .375rem; }
   .map { grid-template-columns: 6rem minmax(0, 1fr) 6rem; }
@@ -452,5 +457,6 @@ button.skill { text-align: start; text-decoration-style: dotted; }
   .instruct { display: none; }
   .totals { font-size: 1rem; }
   .id .mark { width: .6875rem; height: .6875rem; }
-  .columns:not(.totals) { grid-template-columns: minmax(0, 1fr) 2.875rem 4.625rem 4.75rem; }
+  .long { display: none; }
+  .short { display: inline; }
 }

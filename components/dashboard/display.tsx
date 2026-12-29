@@ -35,6 +35,13 @@ export function time(seconds: number) {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
 
+export function Duration({ seconds, weeks }: { seconds: number | null; weeks: number }) {
+  return <span className={styles.duration}>
+    {seconds === null ? "—" : time(seconds)}
+    {seconds !== null && weeks > 1 && <small>{time(seconds / weeks)}/week</small>}
+  </span>;
+}
+
 export const average = (seconds: number | null) => seconds === null
   ? "—" : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 export const usd = (micros: number | null) => micros === null ? "—" : `$${(Math.round(micros / 10000) / 100).toFixed(2)}`;

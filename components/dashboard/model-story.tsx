@@ -1,7 +1,7 @@
 import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { models as stack, type Model } from "@/lib/dashboard/agents";
 import type { Summary } from "@/lib/dashboard/report";
-import { average, Mark, marks, percent, time, usd } from "./display";
+import { average, Duration, Mark, marks, percent, time, usd } from "./display";
 import styles from "./recap.module.css";
 
 function bands(series: Summary[]) {
@@ -245,7 +245,9 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
   const [hovered, highlight] = useState<Model | null>(null);
   const active = preview ?? pinned;
   const detail = active === null ? current : series[active];
-  const measured = detail.seconds === null ? "—" : time(detail.seconds);
+  // Include recorded idle weeks, but not missing reports or weeks with no usable timings.
+  const weeks = detail.expectedWeeks === 1 ? 1 : series.filter(week => week.seconds !== null).length;
+  const weeklyLabel = (seconds: number) => weeks > 1 ? `${time(seconds / weeks)} per week, ` : "";
   const label = active === null && series.length > 1 ? `All ${series.length} weeks` : detail.range;
   const trace = hovered ?? model;
   const trend = series.length > 1 && current.models.length > 0;
@@ -291,12 +293,12 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
           {series.length > 1 && <button type="button" aria-label="Next week" aria-disabled={atLast}
             onClick={atLast ? undefined : () => step(1)}>→</button>}
         </div>
-        <span><small>Agent time</small>{measured}</span>
+        <span><small>Agent time</small><Duration seconds={detail.seconds} weeks={weeks} /></span>
         <span><small>Avg / run</small>{average(detail.averageSeconds)}</span>
         <span><small>API estimate</small>{usd(detail.apiMicros)}</span>
       </div>
       <span className={styles.hidden} role="status">
-        {label}: {detail.available ? `${measured} of agent work, ${average(detail.averageSeconds)} per run, ${usd(detail.apiMicros)} API estimate.` : "Agent time unavailable."}
+        {label}: {detail.seconds !== null ? `${time(detail.seconds)} of agent work, ${weeklyLabel(detail.seconds)}${average(detail.averageSeconds)} per run, ${usd(detail.apiMicros)} API estimate.` : "Agent time unavailable."}
       </span>
       {detail.available && current.models.length > 0 && <>
       <div className={`${styles.columns} ${styles.key}`} aria-hidden="true">
@@ -306,7 +308,7 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
         const { name } = m;
         const mean = average(m.averageSeconds);
         return <button key={name} className={`${styles.columns} ${styles.row}`} type="button"
-          aria-label={`Trace ${name}: ${percent(m.share)} of agent time, ${time(m.seconds)}, ${mean} per run, ${usd(m.apiMicros)} API estimate, ${m.pricedRuns} of ${m.runs} measured runs priced`}
+          aria-label={`Trace ${name}: ${percent(m.share)} of agent time, ${time(m.seconds)}, ${weeklyLabel(m.seconds)}${mean} per run, ${usd(m.apiMicros)} API estimate, ${m.pricedRuns} of ${m.runs} measured runs priced`}
           aria-pressed={name === model} data-highlight={trace === name}
           onPointerEnter={e => { if (e.pointerType === "mouse") highlight(name); }}
           onPointerLeave={() => highlight(null)}
@@ -314,9 +316,10 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
           onBlur={() => highlight(null)}
           onClick={() => { select(model === name ? null : name); highlight(null); }}>
           <span className={styles.id}><Mark name={name} /><span className={styles.long}>{name}</span>
+            <span className={styles.short} title={name}>{marks[name].label}</span>
             <span className={styles.meter}><i style={{ width: `${m.share * 100}%`, background: marks[name].ink }} /></span>
           </span>
-          <span>{percent(m.share)}</span><span>{time(m.seconds)}</span>
+          <span>{percent(m.share)}</span><Duration seconds={m.seconds} weeks={weeks} />
           <span className={styles.avg}>{mean}</span>
           <span title={`${m.pricedRuns} of ${m.runs} measured runs priced`}>{usd(m.apiMicros)}{m.pricedRuns > 0 && m.pricedRuns < m.runs && "*"}</span>
         </button>;
