@@ -245,10 +245,13 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
   const [usagePreview, inspectUsage] = useState<number | null>(null);
   const [model, select] = useState<Model | null>(null);
   const [hovered, highlight] = useState<Model | null>(null);
-  const [expanded, expand] = useState(false);
+  const [showAll, expand] = useState(false);
   const active = preview ?? pinned;
   const detail = active === null ? current : series[active];
   const ranked = [...detail.models].sort((a, b) => b.seconds - a.seconds);
+  // Keep the selected trace visible when its rank changes between weeks.
+  const belowFold = ranked.findIndex(m => m.name === model) >= visibleModels;
+  const expanded = showAll || belowFold;
   // Include recorded idle weeks, but not missing reports or weeks with no usable timings.
   const weeks = detail.expectedWeeks === 1 ? 1 : series.filter(week => week.seconds !== null).length;
   const weeklyLabel = (seconds: number) => weeks > 1 ? `${time(seconds / weeks)} per week, ` : "";
@@ -330,7 +333,7 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
       })}
       {ranked.length > visibleModels && <button type="button" className={styles.reset}
         aria-expanded={expanded} onClick={() => {
-          if (expanded && ranked.slice(visibleModels).some(m => m.name === model)) select(null);
+          if (belowFold) select(null);
           expand(!expanded);
         }}>
         {expanded ? "Show less" : `Show more (${ranked.length - visibleModels})`}
