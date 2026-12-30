@@ -110,7 +110,7 @@ export function Recap({ data }: { data: Report }) {
           <Ranking title="user-invoked skills" rows={summary.userSkills} />
           <Ranking title="agent-invoked skills" rows={summary.agentSkills} />
         </div>
-        <p className={styles.note}>Review automation excluded. Deduplicated for subagent calls.</p>
+        <p className={styles.note}>Review automation excluded. A main agent and its subagents count once per skill.</p>
       </section>
     }
     <Activity activity={summary.activity} weeks={activityWeeks} />

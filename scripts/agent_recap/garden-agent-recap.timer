@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for an unpublished UTC week of agent usage
+
+[Timer]
+OnCalendar=*-*-* *:05:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

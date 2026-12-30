@@ -2,8 +2,10 @@ import { skillNames } from "./skills";
 
 // Only reviewed, public names can reach the chart, rankings or page props.
 export const models = [
-  "Claude Opus 5.5", "Claude Opus 5.6", "Claude Fable 5.1", "Claude Fable 5.2",
-  "Gemini 4 Neon", "DeepSeek V4.1 Flash", "Kimi K3", "Muse Spark 1.3 Contributor",
+  "Claude Opus 5.5", "Claude Opus 5.6", "Claude Sonnet 5.5", "Claude Haiku 5.5",
+  "Claude Fable 5.1", "Claude Fable 5.2",
+  "Gemini 4 Neon", "DeepSeek V4.1 Flash", "Kimi K3", "Kimi K3.1 Pro", "Hy4",
+  "Muse Spark 1.3 Contributor",
   "GLM 5.3", "GLM 5.3 Flash", "GLM 5.4", "GPT-6 Luna",
   "GPT-6 Sol", "GPT-6.1 Sol", "GPT-6.2 Sol", "GPT-6 Astra", "GPT-6.2 Astra", "GPT-6.3 Astra",
 ] as const;

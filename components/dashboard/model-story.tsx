@@ -4,6 +4,8 @@ import type { Summary } from "@/lib/dashboard/report";
 import { average, Duration, Mark, marks, percent, time, usd } from "./display";
 import styles from "./recap.module.css";
 
+const visibleModels = 8;
+
 function bands(series: Summary[]) {
   const offsets = series.map(() => 0);
   return stack.map(name => {
@@ -243,8 +245,10 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
   const [usagePreview, inspectUsage] = useState<number | null>(null);
   const [model, select] = useState<Model | null>(null);
   const [hovered, highlight] = useState<Model | null>(null);
+  const [expanded, expand] = useState(false);
   const active = preview ?? pinned;
   const detail = active === null ? current : series[active];
+  const ranked = [...detail.models].sort((a, b) => b.seconds - a.seconds);
   // Include recorded idle weeks, but not missing reports or weeks with no usable timings.
   const weeks = detail.expectedWeeks === 1 ? 1 : series.filter(week => week.seconds !== null).length;
   const weeklyLabel = (seconds: number) => weeks > 1 ? `${time(seconds / weeks)} per week, ` : "";
@@ -304,7 +308,7 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
       <div className={`${styles.columns} ${styles.key}`} aria-hidden="true">
         <span>Model</span><span>Share</span><span>Time</span><span>API est.</span>
       </div>
-      {[...detail.models].sort((a, b) => b.seconds - a.seconds).map(m => {
+      {ranked.slice(0, expanded ? undefined : visibleModels).map(m => {
         const { name } = m;
         const mean = average(m.averageSeconds);
         return <button key={name} className={`${styles.columns} ${styles.row}`} type="button"
@@ -324,10 +328,18 @@ export function ModelStory({ current, series, initial, pinned, pin }: {
           <span title={`${m.pricedRuns} of ${m.runs} measured runs priced`}>{usd(m.apiMicros)}{m.pricedRuns > 0 && m.pricedRuns < m.runs && "*"}</span>
         </button>;
       })}
+      {ranked.length > visibleModels && <button type="button" className={styles.reset}
+        aria-expanded={expanded} onClick={() => {
+          if (expanded && ranked.slice(visibleModels).some(m => m.name === model)) select(null);
+          expand(!expanded);
+        }}>
+        {expanded ? "Show less" : `Show more (${ranked.length - visibleModels})`}
+      </button>}
       </>}
     </div>
     {!detail.reportedWeeks ? <p className={styles.note}>No agent report for this {detail.expectedWeeks === 1 ? "week" : "period"}.</p> :
       <div className={styles.notes}>
+        <span>Subagents count as runs</span>
         {detail.reportedWeeks < detail.expectedWeeks && <span>{detail.reportedWeeks} of {detail.expectedWeeks} weeks reported</span>}
         {!detail.available ? <span>Agent time unavailable</span> :
           detail.measuredRuns < detail.completedRuns && <span>{detail.measuredRuns} of {detail.completedRuns} runs timed</span>}

@@ -11,6 +11,8 @@ const mark = (label: string, ink: string, path: string) => ({ label, ink, path }
 export const marks: Record<Model, ReturnType<typeof mark>> = {
   "Claude Opus 5.5": mark("Opus 5.5", "var(--opus)", circle),
   "Claude Opus 5.6": mark("Opus 5.6", "#69c7cc", circle),
+  "Claude Sonnet 5.5": mark("Sonnet 5.5", "#7fa8d9", circle),
+  "Claude Haiku 5.5": mark("Haiku 5.5", "#b8cf9a", circle),
   "Claude Fable 5.1": mark("Fable 5.1", "#d5a4bf", diamond),
   "Claude Fable 5.2": mark("Fable 5.2", "#d89a77", diamond),
   "GPT-6 Astra": mark("Astra 6", "#b2b4cf", star),
@@ -24,6 +26,8 @@ export const marks: Record<Model, ReturnType<typeof mark>> = {
   "DeepSeek V4.1 Flash": mark("DS 4.1 F", "#83c5ad", square),
   "Muse Spark 1.3 Contributor": mark("Spark", "#c5b7df", diamond),
   "Kimi K3": mark("Kimi K3", "#a8c779", diamond),
+  "Kimi K3.1 Pro": mark("Kimi K3.1", "#8fb39a", diamond),
+  "Hy4": mark("Hy4", "#c9a0a0", square),
   "GLM 5.3": mark("GLM 5.3", "#b19cde", square),
   "GLM 5.3 Flash": mark("GLM 5.3 F", "#90c2d4", square),
   "GLM 5.4": mark("GLM 5.4", "#cfae86", square),

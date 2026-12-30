@@ -20,6 +20,66 @@ To test browser history on desktop and mobile, run `bun run test:e2e recap.e2e.t
 Playwright starts a server with sample data. If you already run a server on
 port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
 
+## Automate weekly agent totals
+
+Run the exporter on the workstation that records T3 usage. It needs Python
+3.11+, SQLite with JSON support, Bun, and read access to
+`~/.t3/userdata/statev2.sqlite`, `~/.local/share/opencode/opencode.db` and
+`~/.claude/projects`. Set `cleanupPeriodDays` in Claude Code to more than 90.
+If transcripts inside the 12-week window are pruned, totals fall and the
+server rejects the report.
+The systemd user session needs noninteractive SSH access to `sleeper-service`.
+The server needs Bun, `flock`, the garden checkout at `~/digital-garden` and
+a valid `data/dashboard.json` from the manual import below.
+
+From the repository root, preview the last 12 completed UTC weeks (starting
+no earlier than 19 October 2026). To reproduce an older report, add
+`--through YYYY-MM-DD` with the Monday **after** its last week.
+
+```sh
+python3 -B scripts/agent_recap/export.py > /tmp/agent-report.json
+```
+
+Compare the validated JSON with the existing report before enabling delivery.
+Install a standalone copy so switching branches cannot change the running job.
+Repeat this step after changing the exporter or dashboard validator. If the
+change adds a model or field, deploy the dashboard first: the server rejects
+names it does not know.
+
+```sh
+dest="$HOME/.local/share/digital-garden/agent-recap"
+install -Dm644 -t "$dest/scripts/agent_recap" scripts/agent_recap/{export.py,usage.py,helpers.py,skills.py,receive.js}
+install -Dm644 -t "$dest/lib/dashboard" lib/dashboard/{agents.ts,skills.ts}
+install -Dm644 -t "$HOME/.config/systemd/user" scripts/agent_recap/garden-agent-recap.{service,timer}
+systemctl --user daemon-reload
+systemctl --user start garden-agent-recap.service
+systemctl --user enable --now garden-agent-recap.timer
+```
+
+The first check after Monday 00:00 UTC rebuilds the window. The timer
+checks hourly at :05, catches up after downtime, and skips weeks already
+delivered. If a week has no completions, the exporter waits for a T3 run
+requested after the cutoff to confirm the source is current. Only validated
+aggregates cross SSH. The server rejects an out-of-date window or fewer
+completed, measured, or priced runs in any overlapping week. It replaces
+the file atomically. A failed check leaves the previous report in place.
+
+Check the agent date separately from the page heading: desktop activity
+can advance while the workstation is offline. To inspect delivery, run:
+
+```sh
+systemctl --user list-timers garden-agent-recap.timer
+journalctl --user -u garden-agent-recap.service -n 20
+ssh sleeper-service 'jq ".weeks[-1] | {start,completedRuns}" digital-garden/data/dashboard.json'
+```
+
+Late records enter the next weekly rebuild. To resend immediately, run
+`python3 -B ~/.local/share/digital-garden/agent-recap/scripts/agent_recap/export.py --publish`.
+This bypasses the local success marker, not server validation. To pause,
+run `systemctl --user disable --now garden-agent-recap.timer` and stop any
+active `garden-agent-recap.service`. For a reviewed downward correction,
+pause delivery and use the manual import on the server before resuming.
+
 ## Import weekly agent totals
 
 1. Prepare a JSON file outside the public directory. Use the following
@@ -60,9 +120,17 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
    first. Assign each completed run to the week it ended. Merge overlapping
    active intervals within each run. Exclude idle time and waits for approval
    or other agents. Sum active seconds across runs, including parallel work.
+   Count every agent, including subagents that a run starts natively.
+   A subagent counts as one run in each week it was active, on its last
+   active day that week, even if its parent resumes it. Include nested
+   subagents. A T3 delegated task already has its own run, so count it once.
+   Omit subagents that never produced a reply. Exclude sessions that did not
+   start from a T3 run.
    Set `completedRuns` to the number of completed runs **before** excluding
    unrecognized models or runs without reliable timings. Report only measured
-   runs in `models`. If none qualify, the dashboard shows unavailable time.
+   runs in `models`. If a model's entire week rounds to zero seconds, keep
+   its completions only in `completedRuns`. If no models qualify, the dashboard
+   shows unavailable time.
    For a known idle week use `completedRuns: 0`, empty objects for `models`,
    `userSkills`, `agentSkills`, and `returningAgents`, an empty `handoffs` array,
    and `unresolved: 0`.
@@ -75,10 +143,16 @@ port 3000, stop it or restart it with `DASHBOARD_FIXTURE=1` before the test.
    pricing coverage. A dash means unavailable. An idle week costs zero.
 
    For the 28 Dec 2026 LiteLLM snapshot, use standard rates without speed,
-   context, or extended cache premiums. Include only the main usage of each
-   measured single-turn run. Exclude separate helper usage and tool fees.
+   context, or extended cache premiums. Price a T3 run from its own usage
+   if it has a single complete turn. Price each subagent separately from its
+   native replies, and only if every reply has usage from one model. Exclude
+   tool fees.
    These estimates compare weeks at fixed rates. They do not describe invoices.
-4. Count each confirmed cross-model task once in its sender–executor pair.
+   Claude Code subagent time comes from transcripts, which include the wait
+   for each reply's first token. T3 omits that wait when it times a main
+   agent. Compare Claude subagents with other agents by API estimate.
+4. Count each confirmed cross-model T3 task once in its sender–executor pair.
+   Exclude native subagents.
    Both models must appear in that week. Put unlinked tasks in `unresolved`.
    Keep model versions separate. The model list controls the
    stacking order; add a matching mark in `components/dashboard/display.tsx`.

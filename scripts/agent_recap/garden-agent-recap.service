@@ -1,0 +1,10 @@
+[Unit]
+Description=Publish completed weeks of agent usage to the garden
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/digital-garden/agent-recap
+ExecStart=/usr/bin/env python3 -B scripts/agent_recap/export.py --scheduled
+TimeoutStartSec=45min
+Nice=10
+UMask=0077
