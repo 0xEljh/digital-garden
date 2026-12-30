@@ -1,5 +1,30 @@
 import { expect, test } from "@playwright/test";
 
+test("a traced model stays visible when it drops out of the top eight", async ({ page }) => {
+  await page.goto("/dashboard?weeks=12");
+  const rows = page.getByRole("button", { name: /^Trace / });
+  const sol = page.getByRole("button", { name: /^Trace GPT-6\.1 Sol:/ });
+  const next = page.getByRole("button", { name: "Next week", exact: true });
+  await expect(rows).toHaveCount(8);
+  await next.click();
+  await expect(sol).toHaveCount(0);
+  const more = page.getByRole("button", { name: "Show more (1)" });
+  await more.click();
+  await expect(rows).toHaveCount(9);
+  await expect(sol).toBeVisible();
+  const less = page.getByRole("button", { name: "Show less", exact: true });
+  await less.click();
+  await next.click();
+  await sol.click();
+  await page.getByRole("button", { name: "Previous week", exact: true }).click();
+  await expect(sol).toHaveAttribute("aria-pressed", "true");
+  await less.click();
+  await expect(rows).toHaveCount(8);
+  await expect(page.getByRole("status").filter({ hasText: "16h 01m" })).toContainText("$36.05");
+  await more.click();
+  await expect(sol).toHaveAttribute("aria-pressed", "false");
+});
+
 test("weekly averages follow the displayed period and disappear for individual weeks", async ({ page }) => {
   await page.goto("/dashboard?weeks=4");
   const chart = page.getByRole("slider");

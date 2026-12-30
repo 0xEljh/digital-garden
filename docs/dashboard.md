@@ -26,11 +26,16 @@ Run the exporter on the workstation that records T3 usage. It needs Python
 3.11+, SQLite with JSON support, Bun, and read access to
 `~/.t3/userdata/statev2.sqlite`, `~/.local/share/opencode/opencode.db` and
 `~/.claude/projects`. Set `cleanupPeriodDays` in Claude Code to more than 90.
-If transcripts inside the 12-week window are pruned, totals fall and the
-server rejects the report.
+Pruning transcripts can reduce totals and trigger the coverage checks below.
+The exporter logs and skips invalid JSON lines. If a parsed record lacks
+required fields, the export can fail. Check the service journal and repair
+the source or update the reader before retrying.
+
 The systemd user session needs noninteractive SSH access to `sleeper-service`.
 The server needs Bun, `flock`, the garden checkout at `~/digital-garden` and
 a valid `data/dashboard.json` from the manual import below.
+The receiver writes the report with mode `0600`. Run the dashboard as the
+same user that receives the SSH upload.
 
 From the repository root, preview the last 12 completed UTC weeks (starting
 no earlier than 19 October 2026). To reproduce an older report, add
@@ -124,6 +129,7 @@ pause delivery and use the manual import on the server before resuming.
    A subagent counts as one run in each week it was active, on its last
    active day that week, even if its parent resumes it. Include nested
    subagents. A T3 delegated task already has its own run, so count it once.
+   Count a subagent's replies even if its parent later fails or is cancelled.
    Omit subagents that never produced a reply. Exclude sessions that did not
    start from a T3 run.
    Set `completedRuns` to the number of completed runs **before** excluding

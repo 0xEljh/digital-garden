@@ -5,7 +5,17 @@
       "start": "2026-09-28",
       "returningAgents": {},
       "completedRuns": 68,
-      "models": {"Claude Opus 5.5":{"seconds":49500,"runs":54,"pricedRuns":54,"apiMicros":32450000},"GPT-6.1 Sol":{"seconds":8160,"runs":14,"pricedRuns":14,"apiMicros":3600000}},
+      "models": {
+        "Claude Opus 5.5":{"seconds":49500,"runs":54,"pricedRuns":54,"apiMicros":32450000},
+        "GPT-6.1 Sol":{"seconds":460,"runs":7,"pricedRuns":7,"apiMicros":2200000},
+        "Claude Sonnet 5.5":{"seconds":1100,"runs":1,"pricedRuns":1,"apiMicros":200000},
+        "Claude Haiku 5.5":{"seconds":1100,"runs":1,"pricedRuns":1,"apiMicros":200000},
+        "Claude Fable 5.1":{"seconds":1100,"runs":1,"pricedRuns":1,"apiMicros":200000},
+        "GLM 5.4":{"seconds":1100,"runs":1,"pricedRuns":1,"apiMicros":200000},
+        "Kimi K3":{"seconds":1100,"runs":1,"pricedRuns":1,"apiMicros":200000},
+        "Gemini 4 Neon":{"seconds":1100,"runs":1,"pricedRuns":1,"apiMicros":200000},
+        "GPT-6.3 Astra":{"seconds":1100,"runs":1,"pricedRuns":1,"apiMicros":200000}
+      },
       "handoffs": [{"from":"Claude Opus 5.5","to":"GPT-6.1 Sol","count":8},{"from":"GPT-6.1 Sol","to":"Claude Opus 5.5","count":1}],
       "unresolved": 1,
       "agentSkills": {"research":13,"design-docs":9,"technical-writing":7,"design-review":5,"find-docs":3,"browser-qa":1},
