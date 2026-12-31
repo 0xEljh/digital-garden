@@ -1,74 +1,169 @@
 # Serve the Learning log
 
-Install a pinned copy of the repository outside the site's deployment checkout.
-Run `bun install --frozen-lockfile` with development dependencies enabled.
-The writer needs the Markdown parser, HTML verifier, and fonts at runtime.
-Use Bun and Linux `flock` from util-linux. Run the writer as a dedicated
-account. Keep the installation read-only for that account.
+Use one restricted SSH publisher on `sleeper-service`. nginx serves static
+pages at `https://0xeljh.com/learning`. Publishing does not rebuild Next.js.
+For ordinary edits, follow the [author instructions](../examples/learning/README.md).
 
-## Initialize a destination
+The log lives on the host's local disk. A disk failure can erase entries
+and the record of withdrawn addresses. Keep any Markdown you
+want to reuse. No staging host, tunnel, or backup destination is required.
 
-Give staging and public separate accounts, keys and state directories.
-For a local rehearsal, run:
+## Install the renderer
 
-```sh
-export GARDEN_LEARNING_TARGET=staging
-export GARDEN_LEARNING_ROOT="$(mktemp -d)"
-bun scripts/garden-publish.ts init
+The dotfiles module `nixos-config/hosts/sleeper-service/services/garden-learning.nix`
+pins the renderer and the publisher's public key. For an existing release,
+use the directory named by `releaseName` and verify its `outputHash`.
+To package a new release, run this in the garden checkout on Linux with
+the host's Bun version and a populated dependency cache:
+
+```bash
+set -euo pipefail
+rev=$(git rev-parse HEAD)
+scratch=$(mktemp -d)
+dir=$scratch/garden-learning-$rev
+mkdir "$scratch/src"
+git archive "$rev" package.json bun.lock tsconfig.json lib/learning \
+	lib/display-theme.ts public/fonts examples/learning 'scripts/garden-*.ts' \
+	| tar -x -C "$scratch/src"
+(
+	cd "$scratch/src"
+	bun install --frozen-lockfile --ignore-scripts --backend=copyfile \
+		--offline --no-progress
+	bun --no-install test lib/learning
+	python3 "$OLDPWD/scripts/package-learning.py" "$dir"
+)
+basename "$dir"
+nix hash path "$dir"
 ```
 
-For a server, use an empty, persistent directory on a local filesystem.
-Give the writer ownership and the web server's read-only group traversal
-permission. Set the group on the root and use the writer's primary group
-for new files. The writer creates private `state.json` files and group-readable
-HTML. Set `GARDEN_LEARNING_TARGET=public` only on the public writer.
+Update both pin values for a new renderer. Transfer the directory to the
+system builder. Check its name and hash again. Run
+`nix-store --add-fixed --recursive sha256 "$dir"` before building NixOS.
+Review the system changes and switch. The switch installs the candidate.
+It does not select the active writer or initialize state.
 
-If the first `init` fails, inspect the state directory. If `current` exists,
-check the index before retrying. If `current` is missing and the directory
-contains only files from that first attempt, retry in a fresh empty directory.
-Never initialize over an existing log.
+## Activate an empty log once
 
-Configure the publishing key with `restrict` and a forced command. The launcher
-must set the two variables above, use a fixed `PATH` and run
-`bun /absolute/path/to/scripts/garden-publish.ts` **without arguments**.
-Disable forwarding, terminal access and other shell access for this key.
-Keep host keys and SSH aliases in the client's SSH configuration.
+Start a root Bash session on the host. Reuse these definitions for
+maintenance:
 
-## Route the pages
-
-Point the Learning log locations at `$GARDEN_LEARNING_ROOT/current/public`.
-Serve `index.html` at `/learning` and `entry/<slug>.html` at
-`/learning/<slug>` for slugs matching `[a-z0-9]+(?:-[a-z0-9]+)*`.
-Return 404 for missing or invalid entries and 503 for a missing index.
-Keep other requests under `/learning/` out of Next.js.
-
-Send `Cache-Control: private, no-store`. Disable file lookup caching,
-ETags and timestamp-based 304 responses for these routes. Verify a
-[staging publication](../examples/learning/README.md) before building
-the site with `NEXT_PUBLIC_LEARNING_LOG=1`. This enables the navbar link,
-search destination and `/learning` command. Individual explanations stay
-out of the posts feed and the build-time search index.
-
-## Maintain the log
-
-Back up `current/state.json` and `withdrawn.json` independently of the
-generation directories. Only an operator can withdraw a page:
-
-```sh
-bun scripts/garden-publish.ts withdraw aliasing
+```bash
+set -euo pipefail
+name=garden-learning
+root=/var/lib/$name
+control=$root-control
+active=/nix/var/nix/gcroots/$name
+candidate=$(readlink -e "/etc/garden-learning/$name-candidate")
+as_writer() {
+	setpriv --reuid="$name" --regid="$name" --clear-groups --no-new-privs "$@"
+}
 ```
 
-This removes the page from the new generation and reserves its slug.
-Retry an interrupted withdrawal to finish the removal record. The previous
-generation may still contain the manuscript.
+Check that the account uses the forced publisher command and nginx belongs
+to the writer group. The empty state directory must belong to the writer
+and the control directory to root. Valid routes return 503 while offline.
+Only run this block for a new log:
 
-To pause writes, create `$GARDEN_LEARNING_ROOT/paused` under an exclusive
-`flock` on the root directory. Keep writes paused during a renderer upgrade.
-Run `bun scripts/garden-publish.ts rebuild` with the new installation.
-Check the live revisions and switch the launcher to that installation before
-removing `paused`. On failure, use a compatible installation to rebuild the
-latest manifest. Switching to an older snapshot can undo edits or withdrawals.
+```bash
+test ! -e "$control/online"
+test ! -L "$active"
+test ! -e "$active"
+as_writer "$candidate" init
+ln -sT "$candidate" "$active"
+sync -f /nix/var/nix/gcroots
+as_writer test -x "$active"
+sudo -u nginx test -r "$root/current/public/index.html"
+if sudo -u nginx test -r "$root/current/state.json"; then exit 1; fi
+touch "$control/online"
+sync -f "$control"
+```
 
-For disaster recovery, keep the log offline until you can reconcile all
-withdrawals and issue fresh revisions for restored pages. The writer does
-not automate backup restoration.
+Check that `/learning` returns 200 HTML with `Cache-Control: private, no-store`.
+An unknown slug must return 404. Verify the empty index without publishing
+a sample. If initialization stops midway, inspect `current` before continuing.
+
+## Connect the author
+
+Use a dedicated key. Put only its public half in `key` in the host module.
+Configure this alias on the client with the verified OpenSSH endpoint:
+
+```sshconfig
+Host garden-learning
+	HostName writer.example.org
+	User garden-learning
+	IdentityFile ~/.ssh/garden-learning
+	IdentitiesOnly yes
+	ControlPath none
+	StrictHostKeyChecking yes
+```
+
+Run `ssh -T garden-learning </dev/null`. Expect an `invalid` receipt and a
+nonzero exit. This checks the connection without sending a manuscript.
+Use `garden-cat` or `bun --no-install scripts/garden-cat.ts` from the checkout.
+`--publish` targets the public log. If the reply is lost, repeat the same
+request. If verification fails, inspect both URLs before changing anything.
+
+Keep discovery off for an empty log. After the first approved entry, check
+the revision on its page and index link. To enable discovery, build the site
+with `NEXT_PUBLIC_LEARNING_LOG=1 bun run build` and deploy that build.
+Verify the navbar, search, and `/learning` command. Omit the flag and rebuild
+to hide discovery. A service restart alone cannot change it.
+
+## Withdraw an entry
+
+Set `slug` to the address to remove. In the host session, run:
+
+```bash
+(
+	flock -x -w 120 9
+	as_writer "$active" withdraw "$slug"
+) 9<"$control"
+```
+
+Check for 404, absence from the index, and the slug in the manifest's
+`reserved` list. Repeat an interrupted withdrawal to finish the local
+removal record. The previous generation can still contain the body.
+
+## Change or roll back the renderer
+
+Use the host session above. Keep the control lock through verification.
+Pause writes before rebuilding so a failed release stays paused.
+
+```bash
+exec 9<"$control"
+flock -x -w 120 9
+as_writer flock -x -w 60 "$root" sh -ec \
+	'touch "$1/paused"; sync -f "$1"' sh "$root"
+old=$(readlink -e "$active")
+ln -sT "$old" "$active.previous.$(date -u +%s%N)"
+as_writer "$candidate" rebuild
+ln -sT "$candidate" "$active.next"
+mv -Tf "$active.next" "$active"
+sync -f /nix/var/nix/gcroots
+```
+
+Check the active link, index, current revisions, and withdrawn addresses.
+On failure, leave writes paused. Inspect any unfinished `.next` link.
+To roll back, repeat with the previous compatible script as `candidate`.
+Always rebuild the latest manifest. An old generation can undo corrections
+or restore withdrawn entries. After verification, resume writes:
+
+```bash
+as_writer flock -x -w 60 "$root" sh -ec \
+	'rm "$1/paused"; sync -f "$1"' sh "$root"
+exec 9<&-
+```
+
+## Take the log offline
+
+If you lose the manifest or cannot establish which entries were withdrawn,
+remove the online marker:
+
+```bash
+rm -f "$control/online"
+sync -f "$control"
+```
+
+Check that valid Learning routes return 503 and new publications fail.
+The rest of the site can keep serving. Without trustworthy state, leave
+the log offline. Do not run `init` as a repair.

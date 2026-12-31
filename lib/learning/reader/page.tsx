@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
+import { createElement, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DEFAULT_DISPLAY_THEME, DISPLAY_THEME_LABEL, DISPLAY_THEMES, isDisplayTheme } from "../../display-theme";
 import type { Entry, Figure, Prose } from "../compile";
 import { Illustration } from "./figures";
@@ -59,11 +59,12 @@ function ThemePicker() {
 }
 
 /* eslint-disable @next/next/no-html-link-for-pages -- Standalone pages have no Next router. */
-function Header({ index }: { index: boolean }) {
+function Header({ index, preview }: { index: boolean; preview: boolean }) {
+  const Masthead = preview ? "span" : "a";
   return (
     <header className="garden-header">
       <div className="garden-bar">
-        <a className="garden-masthead" href="/">
+        <Masthead className="garden-masthead" href={preview ? undefined : "/"}>
           <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
             <circle cx="20" cy="20" r="14" stroke="var(--rule)" />
             <path d="M8 8 32 32M8 32 32 8M1 20H39M20 1V39" stroke="var(--bright)" strokeDasharray="1 3" />
@@ -72,14 +73,16 @@ function Header({ index }: { index: boolean }) {
             <path d="M20 20 38 20 24 16zM20 20 20 38 24 24zM20 20 2 20 16 24z" fill="var(--bright)" />
           </svg>
           Elijah Ng
-        </a>
-        <nav aria-label="Main">
-          <a href="/">home</a>
-          <a href="/portfolio">portfolio</a>
-          <a href="/posts">log</a>
-          <a href="/learning" aria-current={index ? "page" : "location"}>learning</a>
-          <a href="/dashboard">stats</a>
-        </nav>
+        </Masthead>
+        {!preview && (
+          <nav aria-label="Main">
+            <a href="/">home</a>
+            <a href="/portfolio">portfolio</a>
+            <a href="/posts">log</a>
+            <a href="/learning" aria-current={index ? "page" : "location"}>learning</a>
+            <a href="/dashboard">stats</a>
+          </nav>
+        )}
         <ThemePicker />
       </div>
     </header>
@@ -99,8 +102,24 @@ function Byline({ topic, date }: Pick<Entry, "date" | "topic">) {
   );
 }
 
+function subscribeToHistory(restore: () => void) {
+  window.addEventListener("pageshow", restore);
+  return () => window.removeEventListener("pageshow", restore);
+}
+
+function useSavedFilter(): string {
+  return useSyncExternalStore(subscribeToHistory, () => history.state?.filter ?? "", () => "");
+}
+
+function filterFragment(query: string) {
+  return query ? `#${new URLSearchParams({ filter: query })}` : "";
+}
+
 function LearningIndex({ entries }: { entries: Listing[] }) {
-  const [query, setQuery] = useState("");
+  const saved = useSavedFilter();
+  const [edit, setEdit] = useState<string>();
+  const query = edit ?? saved;
+  const fragment = filterFragment(query);
   const term = query.trim().toLowerCase();
   const matches = entries.filter(entry => `${entry.title} ${entry.topic}`.toLowerCase().includes(term));
   return (
@@ -109,7 +128,7 @@ function LearningIndex({ entries }: { entries: Listing[] }) {
         <h1>Learning log</h1>
         {entries.length > 0 && (
           <input type="search" value={query} aria-label="Filter explanations by title or topic"
-            placeholder="Filter by title or topic" onChange={event => setQuery(event.currentTarget.value)} />
+            placeholder="Filter by title or topic" onChange={event => setEdit(event.currentTarget.value)} />
         )}
       </div>
       <p role="status" className={matches.length ? "visually-hidden" : "wr-empty"}>
@@ -119,7 +138,8 @@ function LearningIndex({ entries }: { entries: Listing[] }) {
       <ol className="wr-list">
         {matches.map(({ slug, title, topic, date, revision, sketch }) => (
           <li key={slug}>
-            <a href={`/learning/${slug}`} data-slug={slug} data-revision={revision} className="wr-concept">
+            <a href={`/learning/${slug}${fragment}`} data-slug={slug} data-revision={revision} className="wr-concept"
+              onClick={() => history.replaceState({ filter: query }, "")}>
               <Sketch figure={sketch} />
               <div>
                 <Byline topic={topic} date={date} />
@@ -143,11 +163,12 @@ function prose(node: Prose, key: number): ReactNode {
   return createElement(node.tag, { key }, children);
 }
 
-function LearningDetail({ entry, revision }: { entry: Entry; revision: string }) {
+function LearningDetail({ entry, revision, preview }: { entry: Entry; revision: string; preview: boolean }) {
+  const back = `/learning${filterFragment(useSavedFilter())}`;
   return (
     <article data-slug={entry.slug} data-revision={revision} className="wr-reader">
       <div className="wr-pair wr-byline">
-        <a href="/learning" className="wr-back">← Learning log</a>
+        {!preview && <a href={back} className="wr-back">← Learning log</a>}
         <Byline topic={entry.topic} date={entry.date} />
       </div>
       <h1>{entry.title}</h1>
@@ -158,18 +179,19 @@ function LearningDetail({ entry, revision }: { entry: Entry; revision: string })
             : prose(block, key)
         )}
       </div>
-      <a href="/learning" className="wr-back">← All explanations</a>
+      {!preview && <a href={back} className="wr-back">← All explanations</a>}
     </article>
   );
 }
 
 export function Reader(page: Page) {
+  const preview = "entry" in page && page.revision === "preview";
   return (
     <>
       <a className="garden-skip" href="#main">Skip to content</a>
-      <Header index={"entries" in page} />
+      <Header index={"entries" in page} preview={preview} />
       <main id="main" tabIndex={-1}>
-        {"entry" in page ? <LearningDetail {...page} /> : <LearningIndex {...page} />}
+        {"entry" in page ? <LearningDetail {...page} preview={preview} /> : <LearningIndex {...page} />}
       </main>
     </>
   );

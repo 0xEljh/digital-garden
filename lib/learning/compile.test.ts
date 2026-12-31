@@ -72,6 +72,16 @@ test("requires a real date, a stable address, one plain title, prose and a close
   }
 });
 
+test("locates the invalid figure's opening fence and preserves precise YAML errors", () => {
+  const first = manuscript("kind: waves\nfrequency: 7\nsamples: 10");
+  const both = first + "\n\nTry again.\n\n```garden\nkind: waves\nfrequency: 7\nsamples: 25\n```";
+  expect(() => compile(both.replaceAll("\n", "\r\n")))
+    .toThrow(/^line 19: waves\.samples: use an integer from 2 to 24$/);
+  expect(() => compile(both.replace("samples: 25", "frequency: 8")))
+    .toThrow(/^line 22: use one flat YAML mapping/);
+  expect(() => compile(manuscript("kind: missing"))).toThrow(/^line 11: figure\.kind:/);
+});
+
 test("reports the field for invalid figure parameters, including dependent ranges", () => {
   const temperature = "kind: temperature\nwords: [a, b]\nscores: [-10, 10]\ninitial: 0.25";
   for (const [fields, error] of [

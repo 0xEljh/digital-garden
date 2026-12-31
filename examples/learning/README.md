@@ -29,17 +29,10 @@ and YAML mapping within 4,096 characters. Use `-` instead of a filename for stdi
 
 ## Publish or correct a page
 
-Only `--publish` contacts a host. Use it when the author asks for publication.
-For staging, configure the SSH alias `garden-learning-staging` and set
-`GARDEN_STAGING_ORIGIN` to the loopback address of your staging web server
-or operator tunnel, for example `http://127.0.0.1:3115`.
-
-```sh
-bun scripts/garden-cat.ts answer.md --publish --target staging --json
-```
-
-For public publication, configure the separate `garden-learning` SSH alias.
-The public command verifies the page at `https://0xeljh.com`.
+Only `--publish` contacts a host. It publishes to `https://0xeljh.com`
+through the `garden-learning` SSH alias. Use it when the author asks for
+publication. Use `--preview` for private review. If you installed
+`garden-cat`, you can use it in place of `bun scripts/garden-cat.ts`.
 
 ```sh
 bun scripts/garden-cat.ts answer.md --publish --json
