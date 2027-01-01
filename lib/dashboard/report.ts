@@ -3,7 +3,7 @@ import { dateMs, dayMs, models, type Handoff, type Model, type Week } from "./ag
 type Duration = { name: string; seconds: number };
 type Activity = {
   start: number; dev: number; design: number; total: number; chat: number;
-  tools?: Duration[]; chats?: Duration[]; partial?: boolean;
+  tools?: Duration[]; chats?: Duration[];
 };
 const weekMs = 7 * dayMs;
 const date = (ms: number, year = false) => new Date(ms).toLocaleDateString("en-GB", {
@@ -33,8 +33,7 @@ export function foreground(days: Activity[]) {
     { name: "Other active", seconds: sum(days.map(d => Math.max(0, d.total - d.dev - d.design))) },
   ];
   return {
-    segments, days: days.length, partialDays: days.filter(day => day.partial).length,
-    seconds: sum(days.map(day => day.total)),
+    segments, seconds: sum(days.map(day => day.total)),
     devSeconds: segments[0].seconds, chatSeconds: sum(days.map(d => d.chat)),
     tools: breakdown("tools"), chats: breakdown("chats"),
   };

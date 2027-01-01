@@ -35,7 +35,7 @@ async function readActivity(dir: string) {
   const through = dateMs(raw.through);
   if (through > Date.now() || new Date(through).getUTCDay() !== 1) throw Error("Invalid desktop week");
   const seen = new Set<number>();
-  const days = raw.daily.map(({ period, summary, partial = false, dev_tools_breakdown, ai_chats_breakdown }) => {
+  const days = raw.daily.map(({ period, summary, dev_tools_breakdown, ai_chats_breakdown }) => {
     const start = dateMs(period.start_date);
     if (start >= through || start < through - 84 * dayMs || seen.has(start) ||
         (period.type !== undefined && period.type !== "daily")) {
@@ -46,8 +46,8 @@ async function readActivity(dir: string) {
     const design = seconds(summary.planning_time.seconds);
     const chat = seconds(summary.ai_chat_time.seconds);
     const total = seconds(summary.total_active_time.seconds);
-    if (typeof partial !== "boolean" || chat > design || dev + design > total + .0011) throw Error("Invalid activity totals");
-    return { start, dev, design, chat, total, partial,
+    if (chat > design || dev + design > total + .0011) throw Error("Invalid activity totals");
+    return { start, dev, design, chat, total,
       tools: breakdown(dev_tools_breakdown, labels.tools, dev),
       chats: breakdown(ai_chats_breakdown, labels.chats, chat),
     };
@@ -65,7 +65,7 @@ export async function readDashboardPreview(dir: string) {
     weekEnding: new Date(report.through - dayMs).toLocaleDateString("en-GB", {
       day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
     }),
-    daysIncluded: window.length, partialDays: activity.partialDays,
+    daysIncluded: window.length,
     activeHours: activity.seconds / 3600,
     devSeconds: activity.devSeconds, chatSeconds: activity.chatSeconds,
     tools: activity.tools.slice(0, 3), chats: activity.chats.slice(0, 3),

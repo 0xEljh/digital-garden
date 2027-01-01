@@ -5,10 +5,7 @@ import sqlite3
 import unittest
 from datetime import datetime
 
-if __package__:
-    from .skills import rankings
-else:
-    from skills import rankings
+from skills import rankings
 
 
 WEEKS = ["2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25"]

@@ -35,15 +35,13 @@ describe("peak days", () => {
   const tuesday = { ...monday, seconds: 60, apiMicros: 50002 };
   const row = {
     ...week, completedRuns: 2, handoffs: [],
-    models: { [opus]: { seconds: 90060, runs: 2, pricing: [
-      { runs: 2, tokens: [100003, 0, 0, 0], usdPerMillion: [1, 0, 0, 0] },
-    ] } },
+    models: { [opus]: { seconds: 90060, runs: 2, pricedRuns: 2, apiMicros: 100003 } },
     daily: [monday, tuesday, idle, idle, idle, idle, idle],
   };
-  const normalized = (source: unknown) => parseWeeks({ version: 3, weeks: [source] }, "normalized");
+  const parse = (source: unknown) => parseWeeks({ version: 3, weeks: [source] });
 
   test("imports independent UTC peaks before display rounding and keeps the prior week out of the selection", () => {
-    const [first] = normalized(row);
+    const [first] = parse(row);
     const last = { ...first, start: "2025-01-20", daily: [idle, idle, idle, idle, idle, tuesday, monday] };
     const input = parseWeeks({ version: 3, weeks: [first, ...weeks.slice(1, 3), last] });
     const period = report(input, [], "4")!.current;
@@ -83,7 +81,7 @@ describe("peak days", () => {
         { pricedRuns: 0 }, { apiMicros: 50000 }, { apiMicros: null }, { seconds: 90000.1 },
       ].map(change => [{ ...monday, ...change }, ...row.daily.slice(1)]),
       [{ ...monday, seconds: 89999 }, tuesday, { ...idle, seconds: 1 }, ...row.daily.slice(3)],
-    ]) expect(() => normalized({ ...row, daily })).toThrow();
+    ]) expect(() => parse({ ...row, daily })).toThrow();
   });
 
   test("a priced-only day cannot contain more time than all models with pricing", () => {
@@ -203,33 +201,12 @@ describe("weekly public recap", () => {
     expect(gap.series[0].seconds).toBe(240);
   });
 
-  test("prices disjoint token buckets before rounding; missing pricing remains unknown", () => {
-    const bucket = { runs: 1, tokens: [100, 51, 60, 20], usdPerMillion: [5, 0.5, 6.25, 25] };
-    const row = { seconds: 30, runs: 3, pricing: [bucket, { ...bucket, usdPerMillion: [1, .5, 0, 2] }] };
-    const source = { ...week, completedRuns: 4, models: { [opus]: row, [sol]: { seconds: 90, runs: 1, pricing: [] } } };
-    const result = parseWeeks({ version: 3, weeks: [source] }, "normalized");
-    expect(result[0].models[opus]?.apiMicros).toBe(1566);
-    expect(JSON.stringify(result)).not.toContain("tokens");
-    expect(report(result, [], "1")!.current).toMatchObject({ apiMicros: 1566, pricedRuns: 2, measuredRuns: 4 });
-    expect(result[0].models[sol]?.apiMicros).toBeNull();
-    for (const invalid of [
-      { tokens: [1, -2, 0, 3] }, { usdPerMillion: [5, -1, 1, 1] },
-      { tokens: [1, 2, 3] }, { usdPerMillion: null }, { runs: 4 },
-    ]) {
-      const models = { ...source.models, [opus]: { ...row, pricing: [{ ...bucket, ...invalid }] } };
-      expect(() => parseWeeks({ version: 3, weeks: [{ ...source, models }] }, "normalized")).toThrow();
-    }
-  });
-
   test("rejects unapproved labels, impossible usage, malformed dates and ambiguous counts", () => {
     for (const invalid of [
       { agentSkills: { "private-project": 1 } }, { userSkills: { "/design details": 3 } },
       { userSkills: { "$research": 1 } }, { agentSkills: { research: -1 } },
       { prompts: ["not public"] }, { start: "2025-02-31" }, { start: "2025-01-01" },
-      { models: { [opus]: { ...usage, seconds: -1 } } },
-      { models: { [opus]: { ...usage, runs: 0 } } },
-      { models: { [opus]: { ...usage, apiMicros: Infinity } } },
-      ...[{ pricedRuns: 2 }, { pricedRuns: 0 }, { apiMicros: null }].map(change =>
+      ...[{ seconds: -1 }, { runs: 0, pricedRuns: 0, apiMicros: null }, { apiMicros: Infinity }, { pricedRuns: 2 }, { pricedRuns: 0 }, { apiMicros: null }].map(change =>
         ({ ...week, models: { ...week.models, [opus]: { ...usage, ...change } } })),
       { models: { unknown: usage } }, { completedRuns: 2 }, { completedRuns: undefined },
       { handoffs: [{ from: opus, to: opus, count: 1 }] },
@@ -259,11 +236,10 @@ test("the reader projects only matching ActivityWatch summaries and each input f
     const agents = join(dir, "dashboard.json");
     await writeFile(join(dir, "250127_aw_analytics.json"), JSON.stringify({ daily: [day("2025-01-26")] }));
     expect(await readDashboard(dir, "1")).toBeNull();
-    await writeFile(aw, JSON.stringify({ ...header, daily: [day("2025-01-19"), { ...day("2025-01-20"), partial: true }, day("2025-01-26")] }));
+    await writeFile(aw, JSON.stringify({ ...header, daily: [day("2025-01-19"), day("2025-01-20"), day("2025-01-26")] }));
     await writeFile(agents, "malformed");
     const desktop = await readDashboard(dir, "1");
     expect(desktop?.current.activity?.seconds).toBe(600);
-    expect(desktop?.current.activity?.partialDays).toBe(1);
     expect(desktop?.current.activity?.segments.map(s => s.seconds)).toEqual([120, 240, 240]);
     expect(desktop?.series.map(s => [s.activity?.seconds, s.seconds])).toEqual([[300, null], [600, null]]);
     expect(desktop?.current.activity?.chatSeconds).toBe(90);

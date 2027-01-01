@@ -6,6 +6,8 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime
 
+from usage import _ms
+
 
 # Reviewed labels from lib/dashboard/skills.ts. Never publish arbitrary tool inputs.
 SKILLS = frozenset(
@@ -152,10 +154,6 @@ def _owners(db):
         return None
 
     return owner
-
-
-def _ms(timestamp):
-    return round(datetime.fromisoformat(timestamp).timestamp() * 1000)
 
 
 def _deliveries(db, requests):
