@@ -5,7 +5,6 @@
   },
   "LightSabreIcon": {
     "imagePath": "/images/lightsabre.jpg",
-    "fontSizeRatio": 0.0166,
     "widthDivisor": 2,
     "highlight": {
       "maxCoverage": 0.85
@@ -33,7 +32,6 @@
   },
   "UnderTheRockIcon": {
     "imagePath": "/images/under-the-rock.jpg",
-    "fontSizeRatio": 0.0166,
     "widthDivisor": 2
   },
   "ETHTokyo23Icon": {

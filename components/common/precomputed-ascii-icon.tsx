@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Box, BoxProps } from "@chakra-ui/react";
@@ -16,25 +14,19 @@ interface PrecomputedAsciiIconProps extends BoxProps {
   highlightColor?: string;
   sweep?: "up" | "down" | false;
   noAnimation?: boolean;
-  asciiWidth?: number;
 }
 
 type HighlightSegment = [rowIndex: number, startCol: number, endCol: number];
 
 type PrecomputedPortfolioIconAsset = {
   ascii: string;
-  width: number;
   effectiveWidth: number;
-  fontSizeRatio?: number;
   highlight?: {
     color: string;
     coverage: number;
     segments: HighlightSegment[];
   };
 };
-
-// Default font size ratio (2px at width=240)
-const DEFAULT_FONT_SIZE_RATIO = 0.0083;
 
 // Characters to use for scrambling
 const SCRAMBLE_CHARS = "!@#$%^&*()_+-=[]{}|;:,.<>?/~`ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -65,7 +57,6 @@ export const PrecomputedAsciiIcon = ({
   highlightColor,
   sweep = "up",
   noAnimation = false,
-  asciiWidth,
   ...boxProps
 }: PrecomputedAsciiIconProps) => {
   const iconData = (asciiAssets as unknown as { portfolioIcons?: Record<string, PrecomputedPortfolioIconAsset> })
@@ -134,9 +125,8 @@ export const PrecomputedAsciiIcon = ({
   const rows = iconData.ascii.split("\n");
   const resolvedHighlightColor = resolveCssColor(highlightColor ?? iconData.highlight?.color);
 
-  // Calculate font size based on width and ratio
-  const fontSizeRatio = iconData.fontSizeRatio ?? DEFAULT_FONT_SIZE_RATIO;
-  const calculatedFontSize = fontSize ?? `${Math.max(1, Math.round((asciiWidth ?? iconData.width) * fontSizeRatio))}px`;
+  // 2px glyphs at the full 220 columns, larger for narrower art.
+  const defaultFontSize = `${440 / iconData.effectiveWidth}px`;
 
   return (
     <Box
@@ -148,7 +138,7 @@ export const PrecomputedAsciiIcon = ({
       p={4}
       overflow="auto"
       color="fg.muted"
-      fontSize={calculatedFontSize}
+      fontSize={fontSize ?? defaultFontSize}
       css={{
         "--ascii-highlight": resolvedHighlightColor,
         "& .ascii-hi": {
@@ -338,5 +328,3 @@ export const DynamicPrecomputedAsciiIcon = dynamic(
     loading: () => null,
   }
 );
-
-export default PrecomputedAsciiIcon;

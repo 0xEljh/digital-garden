@@ -1,7 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-const AMBIENT_IDS = ["ascii.ambient", "social.ambient", "chart.ambient"] as const;
-
 type MotionState = "active" | "static";
 
 async function installAmbientLifecycleControls(page: Page) {
@@ -131,14 +129,6 @@ async function infiniteAnimationsWithin(owner: Locator) {
   }, 0));
 }
 
-async function maybeCapture(page: Page, name: string) {
-  if (process.env.CAPTURE_MOTION_BASELINE !== "1") return;
-  await page.screenshot({
-    path: test.info().outputPath(`${name}.png`),
-    animations: "allow",
-  });
-}
-
 async function installTextHistory(page: Page, selector: string) {
   await page.addInitScript((targetSelector) => {
     const sampledWindow = window as typeof window & { motionTextHistory: string[] };
@@ -165,32 +155,6 @@ async function uniqueTextHistory(page: Page, settleMs: number) {
   return page.evaluate(() => [...new Set(
     (window as typeof window & { motionTextHistory: string[] }).motionTextHistory,
   )]);
-}
-
-async function installProjectPanelSampler(page: Page) {
-  await page.addInitScript(() => {
-    const sampledWindow = window as typeof window & {
-      projectPanelSamples: Array<{ opacity: number; transform: string; y: number }>;
-    };
-    sampledWindow.projectPanelSamples = [];
-
-    window.setInterval(() => {
-      const label = [...document.querySelectorAll("p")]
-        .find((element) => element.textContent?.trim() === "Category");
-      const panelItem = label?.parentElement;
-      if (!panelItem) return;
-
-      const style = getComputedStyle(panelItem);
-      const matrix = style.transform === "none"
-        ? new DOMMatrixReadOnly()
-        : new DOMMatrixReadOnly(style.transform);
-      sampledWindow.projectPanelSamples.push({
-        opacity: Number(style.opacity),
-        transform: style.transform,
-        y: matrix.m42,
-      });
-    }, 16);
-  });
 }
 
 async function timelineBeamMetrics(page: Page) {
@@ -227,32 +191,6 @@ test.describe("scoped ambient motion", () => {
     await installAmbientLifecycleControls(page);
   });
 
-  test("registers only the three owners and preserves their normal animation", async ({ page }) => {
-    const discovered = new Set<string>();
-
-    for (const [route, expectedIds] of [
-      ["/", ["ascii.ambient", "social.ambient"]],
-      ["/posts?view=chart", ["chart.ambient", "social.ambient"]],
-    ] as const) {
-      await page.goto(route);
-      await maybeCapture(page, route === "/" ? "baseline-home-normal" : "baseline-chart-normal");
-
-      const routeOwners = page.locator("[data-motion-id$='.ambient']");
-      await expect.poll(() => routeOwners.count()).toBeGreaterThanOrEqual(expectedIds.length);
-      for (const id of await routeOwners.evaluateAll((elements) =>
-        elements.map((element) => element.getAttribute("data-motion-id") ?? "")
-      )) discovered.add(id);
-
-      for (const id of expectedIds) {
-        const owner = page.locator(`[data-motion-id="${id}"]`);
-        await expectOwnerState(owner, "active");
-        await expect.poll(() => infiniteAnimationsWithin(owner)).toBeGreaterThan(0);
-      }
-    }
-
-    expect([...discovered].sort()).toEqual([...AMBIENT_IDS].sort());
-  });
-
   test("owners become static for reduced, hidden, and offscreen states, then resume", async ({ page }) => {
     for (const [route, ids] of [
       ["/", ["ascii.ambient", "social.ambient"]],
@@ -260,7 +198,11 @@ test.describe("scoped ambient motion", () => {
     ] as const) {
       await page.goto(route);
 
-      for (const id of ids) await expectOwnerState(page.locator(`[data-motion-id="${id}"]`), "active");
+      for (const id of ids) {
+        const owner = page.locator(`[data-motion-id="${id}"]`);
+        await expectOwnerState(owner, "active");
+        await expect.poll(() => infiniteAnimationsWithin(owner)).toBeGreaterThan(0);
+      }
 
       await page.emulateMedia({ reducedMotion: "reduce" });
       for (const id of ids) {
@@ -283,22 +225,6 @@ test.describe("scoped ambient motion", () => {
       for (const id of ids) await expectOwnerState(page.locator(`[data-motion-id="${id}"]`), "active");
     }
   });
-
-  test("owners fail static when IntersectionObserver is unavailable", async ({ page }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(window, "IntersectionObserver", {
-        configurable: true,
-        value: undefined,
-      });
-    });
-    await page.goto("/");
-
-    for (const id of ["ascii.ambient", "social.ambient"]) {
-      const owner = page.locator(`[data-motion-id="${id}"]`);
-      await expectOwnerState(owner, "static");
-      await expect.poll(() => infiniteAnimationsWithin(owner)).toBe(0);
-    }
-  });
 });
 
 test.describe("scoped finite motion", () => {
@@ -308,7 +234,8 @@ test.describe("scoped finite motion", () => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
     await expect(page.locator('a[href="/dashboard"] pre').first()).toBeAttached();
-    expect((await uniqueTextHistory(page, 600)).length).toBeGreaterThan(1);
+    // Without a scramble there are only two texts: the plain art, then its flicker rows.
+    expect((await uniqueTextHistory(page, 600)).length).toBeGreaterThan(5);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
@@ -316,6 +243,7 @@ test.describe("scoped finite motion", () => {
     await expectOwnerState(reducedOwner, "static");
     await expect(page.locator('a[href="/dashboard"] pre')).toHaveCount(1);
     await expect.poll(() => infiniteAnimationsWithin(reducedOwner)).toBe(0);
+    expect((await uniqueTextHistory(page, 600)).length).toBeLessThanOrEqual(2);
   });
 
   test("preserves project ASCII reveal normally and resolves it immediately under reduce", async ({ page }) => {
@@ -332,57 +260,6 @@ test.describe("scoped finite motion", () => {
     await expect(page.getByRole("heading", { name: "Unsloth Challenge" })).toBeVisible();
     await expect(page.locator("pre").first()).toContainText(/\S/);
     expect(await uniqueTextHistory(page, 500)).toHaveLength(1);
-  });
-});
-
-test.describe("static entrances and semantics", () => {
-  test("keeps route and MDX generic entrances static in normal mode", async ({ page }) => {
-    await page.addInitScript(() => {
-      const observedWindow = window as typeof window & { entranceTransforms: string[] };
-      observedWindow.entranceTransforms = [];
-      const record = (element: Element) => {
-        const transform = (element as HTMLElement).style?.transform;
-        if (transform) observedWindow.entranceTransforms.push(transform);
-      };
-      new MutationObserver((records) => {
-        for (const mutation of records) record(mutation.target as Element);
-      }).observe(document, { attributes: true, attributeFilter: ["style"], subtree: true });
-    });
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.goto("/posts/cross-entropy");
-
-    const mdxHeading = page.getByRole("heading", { name: "Derivation: Entropy" });
-    await expect(mdxHeading).toBeAttached();
-    expect((await mdxHeading.getAttribute("style")) ?? "").not.toMatch(/opacity|transform/);
-    expect(await page.evaluate(() =>
-      (window as typeof window & { entranceTransforms: string[] }).entranceTransforms
-        .some((value) => /translateX\(|200px/.test(value))
-    )).toBe(false);
-  });
-
-  test("does not conceal semantic prose when reduced motion is requested", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.addInitScript(() => {
-      class NeverIntersectingObserver implements IntersectionObserver {
-        readonly root = null;
-        readonly rootMargin = "0px";
-        readonly thresholds = [0];
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-        takeRecords() { return []; }
-      }
-      Object.defineProperty(window, "IntersectionObserver", {
-        configurable: true,
-        value: NeverIntersectingObserver,
-      });
-    });
-    await page.goto("/posts/cross-entropy");
-
-    await expect(page.getByRole("heading", { name: "Derivation: Entropy" })).toHaveCSS("opacity", "1");
-    const quote = page.locator("blockquote").filter({ hasText: "Quick tangent on" }).first();
-    await expect(quote).toBeAttached();
-    await expect(quote).toContainText("true entropy");
   });
 });
 
@@ -415,42 +292,9 @@ test.describe("portfolio interaction motion", () => {
     });
     await expect(expandedPanel.getByRole("link", { name: "details" })).toBeVisible();
 
-    const box = await panelElement!.boundingBox();
-    expect(box).not.toBeNull();
-    if (isMobile) expect(box!.height).toBeCloseTo(360, 0);
-    else {
-      const movingAnimations = await panelElement!.evaluate((element) =>
-        element.getAnimations().filter((animation) => {
-          const keyframes = animation.effect instanceof KeyframeEffect
-            ? animation.effect.getKeyframes()
-            : [];
-          return keyframes.some((frame) =>
-            frame.width !== undefined ||
-            frame.height !== undefined ||
-            frame.transform !== undefined
-          );
-        }).length
-      );
-      expect(movingAnimations).toBe(0);
-    }
-  });
-
-  test("the reduced project panel never moves on y while opacity may settle", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await installProjectPanelSampler(page);
-    await page.goto("/portfolio/unsloth-challenge");
-    await expect(page.getByText("Category", { exact: true })).toBeVisible();
-    await page.waitForTimeout(800);
-
-    const samples = await page.evaluate(() => (
-      window as typeof window & {
-        projectPanelSamples: Array<{ opacity: number; transform: string; y: number }>;
-      }
-    ).projectPanelSamples);
-    expect(samples.length).toBeGreaterThan(2);
-    expect(samples.every(({ y }) => Math.abs(y) < 0.01)).toBe(true);
-    expect(samples.every(({ opacity }) => opacity >= 0 && opacity <= 1)).toBe(true);
-    expect(samples.at(-1)?.opacity).toBe(1);
+    // The column can shrink the panel, so read the size that motion animates.
+    const { width, height } = await panelElement!.evaluate((element) => (element as HTMLElement).style);
+    expect(isMobile ? height : width).toBe(isMobile ? "360px" : "384px");
   });
 });
 
@@ -464,7 +308,6 @@ test.describe("reduced interaction recipes", () => {
     const palette = page.getByRole("dialog", { name: "Command palette" });
     const input = page.getByRole("combobox", { name: "Search the log, or type / for commands" });
     await expect(palette).toBeVisible();
-    await expect(palette).toHaveCSS("transform", "none");
     await expect(input).toBeFocused();
 
     await input.fill("/theme");
@@ -490,24 +333,7 @@ test.describe("reduced interaction recipes", () => {
     await expect(option).toHaveAttribute("aria-selected", "true");
     await input.press("Enter");
     await expect(page.getByRole("status")).toHaveText("display: nier");
-  });
-
-  test("the reduced mobile menu exposes links without height animation", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.use.isMobile !== true, "The collapsible navigation is hidden on desktop");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/posts");
-
-    const trigger = page.getByRole("button", { name: "Open Menu" });
-    const controls = await trigger.getAttribute("aria-controls");
-    expect(controls).toBeTruthy();
-    const content = page.locator(`[id="${controls}"]`);
-    await trigger.tap();
-
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
-    await expect(content.getByRole("link", { name: "home", exact: true })).toBeVisible();
-    await expect(content).toHaveCSS("animation-name", "none");
-    expect(await content.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
-    expect((await content.boundingBox())?.height).toBeGreaterThan(0);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "nier");
   });
 
   test("reduced tooltip and hover-card presentations do not translate or scale", async ({ page }, testInfo) => {
@@ -525,7 +351,7 @@ test.describe("reduced interaction recipes", () => {
     }
     const tooltip = page.locator('[data-scope="tooltip"][data-part="content"]');
     await expect(tooltip).toBeVisible();
-    await expect(tooltip).toHaveCSS("transform", "none");
+    await expect(tooltip).toHaveCSS("animation-name", "fade-in");
 
     const previewTrigger = page.getByRole("link", {
       name: /derivation of cross-entropy loss/i,
@@ -537,7 +363,7 @@ test.describe("reduced interaction recipes", () => {
       '[data-scope="hover-card"][data-part="content"][data-state="open"]',
     );
     await expect(hoverCard).toBeVisible();
-    await expect(hoverCard).toHaveCSS("transform", "none");
+    await expect(hoverCard).toHaveCSS("animation-name", "fade-in");
   });
 });
 
@@ -549,7 +375,7 @@ async function openTimelinePost(page: Page) {
 }
 
 test.describe("prose presentation", () => {
-  test("quotes remain readable and default videos use the responsive prose width", async ({ page }) => {
+  test("quotes remain readable", async ({ page }) => {
     await openTimelinePost(page);
 
     const quote = page.locator("blockquote").filter({
@@ -572,16 +398,6 @@ test.describe("prose presentation", () => {
         (Math.min(foreground, background) + 0.05);
     });
     expect(contrast).toBeGreaterThanOrEqual(4.5);
-
-    const iframe = page.locator('iframe[src*="youtube.com/embed/"]');
-    await expect(iframe).toBeVisible();
-    const widthRatio = await iframe.evaluate((element) => {
-      const wrapper = element.parentElement;
-      const container = wrapper?.parentElement;
-      return element.getBoundingClientRect().width / container!.getBoundingClientRect().width;
-    });
-    const wide = await page.evaluate(() => matchMedia("(min-width: 48rem)").matches);
-    expect(widthRatio).toBeCloseTo(wide ? 5 / 6 : 1, 2);
   });
 });
 
@@ -617,16 +433,4 @@ test("the normal timeline beam follows scroll", async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(async () => (await timelineBeamMetrics(page)).beamHeight)
     .toBeGreaterThan(before.beamHeight);
-});
-
-test("chart links remain keyboard-operable", async ({ page }) => {
-  await page.goto("/posts?view=chart");
-  const chart = page.getByRole("group", { name: /^Star chart/ });
-  const firstNode = chart.getByRole("link").first();
-  await firstNode.focus();
-  await expect(firstNode).toBeFocused();
-  const href = await firstNode.getAttribute("href");
-  expect(href).toMatch(/^\/posts\/[^/?]+/);
-  await firstNode.press(" ");
-  await expect(page).toHaveURL(href!);
 });

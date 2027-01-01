@@ -1,73 +1,20 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { Box } from "@chakra-ui/react";
-import dynamic from "next/dynamic";
-import { convertImageToAscii } from "../../lib/utils/asciiConverter";
 import { useAmbientMotion } from "@/components/animations/use-ambient-motion";
 
 interface FlickeringAsciiImageProps {
-  imagePath: string;
-  // Desired width (number of characters). The height is derived from image aspect ratio.
-  width?: number;
-  sampleFactor?: number;
-  fontSize?: string;
-  // If provided, this ASCII is used immediately as a placeholder.
-  precomputedAscii?: string;
-  // When true, skip image loading/conversion entirely.
-  skipConversion?: boolean;
-  // Called once when ASCII is ready to render.
-  onReady?: () => void;
-  ambientEnabled?: boolean;
+  ascii: string;
+  fontSize: string;
+  ambientEnabled: boolean;
 }
 
 export const FlickeringAsciiImage = ({
-  imagePath,
-  width = 100,
-  sampleFactor = 4,
-  fontSize = "8px",
-  precomputedAscii,
-  skipConversion = false,
-  onReady,
-  ambientEnabled = true,
+  ascii,
+  fontSize,
+  ambientEnabled,
 }: FlickeringAsciiImageProps) => {
-  const [asciiArt, setAsciiArt] = useState<string>(precomputedAscii || "");
-  const rows = asciiArt.split("\n");
-  const readyNotifiedRef = useRef(false);
   const { ref: ambientRef, active: ambientActive } =
-    useAmbientMotion<HTMLPreElement>({
-      enabled: ambientEnabled && Boolean(asciiArt),
-    });
-
-  useEffect(() => {
-    if (!asciiArt) return;
-    if (readyNotifiedRef.current) return;
-
-    readyNotifiedRef.current = true;
-    onReady?.();
-  }, [asciiArt, onReady]);
-
-  useEffect(() => {
-    if (skipConversion) return;
-
-    const image = new Image();
-    image.src = imagePath;
-    image.crossOrigin = "Anonymous";
-
-    image.onload = async () => {
-      try {
-        const ascii = await convertImageToAscii(image, {
-          width,
-          sampleFactor,
-        });
-        setAsciiArt(ascii);
-      } catch (err) {
-        console.error("Error converting image to ASCII:", err);
-      }
-    };
-
-    image.onerror = (err) => {
-      console.error("Error loading image", err);
-    };
-  }, [imagePath, width, sampleFactor, skipConversion]);
+    useAmbientMotion<HTMLPreElement>({ enabled: ambientEnabled });
 
   return (
     <Box
@@ -130,7 +77,7 @@ export const FlickeringAsciiImage = ({
           }
         }
       `}</style>
-      {rows.map((row, index) => (
+      {ascii.split("\n").map((row, index) => (
         <FlickerRow key={`${index}:${row}`} row={row} />
       ))}
     </Box>
@@ -185,11 +132,3 @@ const randomFromSeed = (seed: number) => {
   const next = (seed * 9301 + 49297) % 233280;
   return next / 233280;
 };
-
-export const DynamicFlickeringAsciiImage = dynamic(
-  () => import("./ascii-image").then((mod) => mod.FlickeringAsciiImage),
-  {
-    ssr: false,
-    loading: () => null,
-  }
-);
