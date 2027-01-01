@@ -20,14 +20,14 @@ async function request(profile: Target): Promise<Operation> {
   if (args.length || process.env.SSH_ORIGINAL_COMMAND) {
     throw new Rejection("invalid", "Send a publication on stdin without a command.");
   }
-  const timer = setTimeout(() => process.stdin.destroy(new Error("timeout")), 10_000);
+  const timer = setTimeout(() => process.stdin.destroy(new Error("timeout")), 60_000);
   try {
     const source = await readLimited(process.stdin, MAX_REQUEST);
     size = Buffer.byteLength(source);
     return publication(JSON.parse(source), profile);
   } catch (err) {
     if (err instanceof Rejection) throw err;
-    throw new Rejection("invalid", "Send one UTF-8 JSON request within ten seconds.");
+    throw new Rejection("invalid", "Send one UTF-8 JSON request within a minute.");
   } finally {
     clearTimeout(timer);
   }

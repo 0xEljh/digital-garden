@@ -13,13 +13,8 @@ export type Figure =
 
 type Tag = "p" | "h2" | "h3" | "strong" | "em" | "code" | "ul" | "ol" | "li" | "blockquote" | "br" | "a";
 export type Prose = string | { tag: Tag; children: Prose[]; href?: string; start?: number };
-export type Entry = {
-  slug: string;
-  title: string;
-  date: string;
-  topic: string;
-  blocks: (Prose | { figure: Figure })[];
-};
+export type Listed = { slug: string; title: string; date: string; topic: string };
+export type Entry = Listed & { blocks: (Prose | { figure: Figure })[] };
 
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -110,6 +105,15 @@ function prose(node: RootContent, offset: number, depth = 0): Prose {
   }
 }
 
+export function listing({ slug, date, topic }: Record<string, unknown>): Omit<Listed, "title"> {
+  check(typeof slug === "string" && slug.length <= 80 && SLUG.test(slug),
+    "slug: use 1–80 lowercase letters, digits and single internal hyphens");
+  check(typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) &&
+    new Date(date).toISOString().startsWith(date), "date: use a real day in YYYY-MM-DD format");
+  check(typeof topic === "string" && topic.trim() && topic.length <= 80, "topic: use a label of 1–80 characters");
+  return { slug, date, topic: topic.trim() };
+}
+
 export function compile(markdown: string): Entry {
   check(Buffer.byteLength(markdown) <= MAX_MARKDOWN, "manuscript: shorten the file to 64 KiB or less");
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
@@ -120,12 +124,7 @@ export function compile(markdown: string): Entry {
   const meta = fields(lines.slice(1, end).join("\n"), 2);
   check(Object.keys(meta).every(key => ["slug", "date", "topic"].includes(key)),
     "front matter: use only slug, date and topic");
-  const { slug, date, topic } = meta;
-  check(typeof slug === "string" && slug.length <= 80 && SLUG.test(slug),
-    "slug: use 1–80 lowercase letters, digits and single internal hyphens");
-  check(typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) &&
-    new Date(date).toISOString().startsWith(date), "date: use a real day in YYYY-MM-DD format");
-  check(typeof topic === "string" && topic.trim() && topic.length <= 80, "topic: use a label of 1–80 characters");
+  const listed = listing(meta);
 
   const offset = end + 1;
   let tree;
@@ -157,5 +156,5 @@ export function compile(markdown: string): Entry {
   });
   check(nodes.some(node => node.type === "paragraph"), "body: include a paragraph explaining the figure");
   check(figures, "body: include at least one ```garden figure (see --figures)");
-  return { slug, date, topic: topic.trim(), title, blocks };
+  return { ...listed, title, blocks };
 }

@@ -2,15 +2,23 @@ import type { Figure } from "../compile";
 import { WaveSketch } from "./waves";
 
 // Small diagrams echo the figures in the entries. The links carry the full text.
-export function Sketch({ figure }: { figure: Figure }) {
-  if (figure.kind === "waves") return <WaveSketch {...figure} />;
+export function Sketch({ figure }: { figure?: Figure }) {
+  if (figure?.kind === "waves") return <WaveSketch {...figure} />;
   const bars = (values: number[], offset: number, filled: boolean) =>
     values.map((v, i) => <rect key={i} x={offset + i * 12} y={54 - v} width="7" height={v}
       fill={filled ? "currentColor" : "none"} fillOpacity=".55" />);
   return (
     <svg className="wr-sketch" viewBox="0 0 128 68" aria-hidden="true"
       fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-      {figure.kind === "softmax" ? (
+      {!figure ? (
+        <>
+          <path d="M14 7h100v54H14zM14 18h100" />
+          <path d="M24 29h30M24 37h24M24 45h28" opacity=".5" />
+          <path d="M64 47c8-22 14-22 21-9s12 5 19-12" stroke="var(--warm)" />
+          <path d="M64 54h40" opacity=".5" />
+          <circle cx="85" cy="54" r="3" fill="currentColor" />
+        </>
+      ) : figure.kind === "softmax" ? (
         <>
           <path d="M4 55H52 M76 55H124" opacity=".5" />
           {bars([8, 18, 28], 12, false)}

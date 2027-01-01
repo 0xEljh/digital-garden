@@ -2,8 +2,10 @@ import type { Readable } from "node:stream";
 
 export const FORMAT = 1;
 export const MAX_MARKDOWN = 64 * 1024;
+// Room for an HTML article with embedded fonts, images and data.
+export const MAX_SOURCE = 4 * 1024 * 1024;
 // JSON escapes a single control character as up to six ASCII bytes.
-export const MAX_REQUEST = MAX_MARKDOWN * 6 + 1024;
+export const MAX_REQUEST = MAX_SOURCE * 6 + 1024;
 export const MAX_PAGE = 8 * 1024 * 1024;
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const REVISION = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
@@ -13,7 +15,7 @@ export type Publication = {
   operation: "publish";
   format: typeof FORMAT;
   target: Target;
-  markdown: string;
+  source: string;
   replace?: string;
 };
 export type Receipt = {
@@ -36,18 +38,18 @@ export function publication(input: unknown, target: Target): Publication {
   }
   const data = input as Record<string, unknown>;
   if (data.format !== FORMAT || data.operation !== "publish" || data.target !== target ||
-      Object.keys(data).some(key => !["operation", "format", "target", "markdown", "replace"].includes(key))) {
+      Object.keys(data).some(key => !["operation", "format", "target", "source", "replace"].includes(key))) {
     throw new Rejection("invalid", "Check operation, format, target and publication fields.");
   }
-  if (typeof data.markdown !== "string" || Buffer.byteLength(data.markdown) > MAX_MARKDOWN ||
-      !data.markdown.isWellFormed()) {
-    throw new Rejection("invalid", "Supply at most 64 KiB of UTF-8 Markdown.");
+  if (typeof data.source !== "string" || Buffer.byteLength(data.source) > MAX_SOURCE ||
+      !data.source.isWellFormed()) {
+    throw new Rejection("invalid", "Supply at most 4 MiB of UTF-8 Markdown or HTML.");
   }
   const replace = data.replace;
   if (replace !== undefined && (typeof replace !== "string" || !REVISION.test(replace))) {
     throw new Rejection("invalid", "Use the full revision from the last verified receipt.");
   }
-  return { operation: "publish", format: FORMAT, target, markdown: data.markdown, replace };
+  return { operation: "publish", format: FORMAT, target, source: data.source, replace };
 }
 
 export function decodeUtf8(bytes: Uint8Array) {

@@ -8,7 +8,7 @@ export class VerificationError extends Error {}
 
 // Inspect the actual server-rendered elements, not strings inside scripts,
 // prose or other entries. The same check runs before switching generations.
-export function addresses(html: string, tag: "article" | "a") {
+export function addresses(html: string, tag: "garden-entry" | "a") {
   const found = new Map<string, string>();
   function visit(node: DefaultTreeAdapterMap["node"]) {
     if ("tagName" in node && node.tagName === tag) {
@@ -63,7 +63,7 @@ export async function verify(origin: string, { slug, revision }: Address) {
     const detail = view === "detail";
     try {
       const page = await readPage(detail ? `${index}/${slug}` : index);
-      const markers = addresses(page, detail ? "article" : "a");
+      const markers = addresses(page, detail ? "garden-entry" : "a");
       if ((detail && markers.size !== 1) || markers.get(slug) !== revision) {
         return `${view}: Missing or different revision.`;
       }

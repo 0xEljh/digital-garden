@@ -6,7 +6,8 @@ import { Sketch } from "./sketch";
 
 export type Listing = Pick<Entry, "slug" | "date" | "title" | "topic"> & {
   revision: string;
-  sketch: Figure;
+  // An HTML article has no built-in figure to echo in the index.
+  figure?: Figure;
 };
 
 export type Page = { entry: Entry; revision: string } | { entries: Listing[] };
@@ -57,11 +58,11 @@ function LearningIndex({ entries }: { entries: Listing[] }) {
           : `${matches.length} ${matches.length === 1 ? "explanation" : "explanations"}`}
       </p>
       <ol className="wr-list">
-        {matches.map(({ slug, title, topic, date, revision, sketch }) => (
+        {matches.map(({ slug, title, topic, date, revision, figure }) => (
           <li key={slug}>
-            <a href={`/learning/${slug}${fragment}`} data-slug={slug} data-revision={revision} className="wr-concept"
+            <a href={`/learning/${slug}${figure ? fragment : ""}`} data-slug={slug} data-revision={revision} className="wr-concept"
               onClick={() => history.replaceState({ filter: query }, "")}>
-              <Sketch figure={sketch} />
+              <Sketch figure={figure} />
               <div>
                 <Byline topic={topic} date={date} />
                 <h2>{title}</h2>
@@ -84,10 +85,10 @@ function prose(node: Prose, key: number): ReactNode {
   return createElement(node.tag, { key }, children);
 }
 
-function LearningDetail({ entry, revision, preview }: { entry: Entry; revision: string; preview: boolean }) {
+function LearningDetail({ entry, preview }: { entry: Entry; preview: boolean }) {
   const back = `/learning${filterFragment(useSavedFilter())}`;
   return (
-    <article data-slug={entry.slug} data-revision={revision} className="wr-reader">
+    <article className="wr-reader">
       <div className="wr-pair wr-byline">
         {!preview && <a href={back} className="wr-back">← Learning log</a>}
         <Byline topic={entry.topic} date={entry.date} />
@@ -121,7 +122,7 @@ export function Reader(page: Page) {
         />
       )}
       <main id="main" tabIndex={-1}>
-        {"entry" in page ? <LearningDetail {...page} preview={preview} /> : <LearningIndex {...page} />}
+        {"entry" in page ? <LearningDetail entry={page.entry} preview={preview} /> : <LearningIndex {...page} />}
       </main>
     </>
   );

@@ -11,7 +11,7 @@ test("garden-cat keeps a committed receipt and both addresses when verification 
     hostname: "127.0.0.1", port: 0,
     fetch(request) {
       const index = new URL(request.url).pathname === "/learning";
-      const body = index ? `<a href="/learning/wheel" ${attrs}>Wheel</a>` : `<article ${attrs}></article>`;
+      const body = index ? `<a href="/learning/wheel" ${attrs}>Wheel</a>` : `<garden-entry ${attrs}></garden-entry>`;
       const bad = (index ? "index" : "detail") === badView;
       return new Response(body, { headers: { "Content-Type": bad ? "text/plain; private-header" : "text/html" } });
     },
@@ -29,7 +29,7 @@ test("garden-cat keeps a committed receipt and both addresses when verification 
       proc.exited, new Response(proc.stdout).text(), new Response(proc.stderr).text(),
     ]);
     expect(errors).toBe("");
-    expect(output).not.toMatch(/Private prose|private-header|<article|<a href/);
+    expect(output).not.toMatch(/Private prose|private-header|<garden-entry|<a href/);
     return { status, output };
   }
   try {
