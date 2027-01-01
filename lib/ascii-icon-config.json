@@ -1,4 +1,8 @@
 {
+  "FeedbackLoopIcon": {
+    "imagePath": "/images/feedback-loop.svg",
+    "highlight": "auto"
+  },
   "LightSabreIcon": {
     "imagePath": "/images/lightsabre.jpg",
     "fontSizeRatio": 0.0166,

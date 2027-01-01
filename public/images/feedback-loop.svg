@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-84 -98 380 266">
+  <!-- A loop of punched tape returning to the terminal. -->
+  <g transform="scale(1 .76)">
+    <path fill="#666" d="M15 160l76-38 143 28-80 44z"/>
+    <path fill="#bbb" d="M21 61l42-24 117 19-43 26z"/>
+    <path fill="#888" d="M137 82l43-26v100l-43 26z"/>
+    <g transform="matrix(1 .17 0 1 21 61)">
+      <rect width="117" height="101" fill="#eee"/>
+      <rect x="9" y="9" width="99" height="66" rx="7" fill="#1a1a1a" stroke="#aaa" stroke-width="4"/>
+      <path stroke="#222" stroke-width="8" d="M53 88h48"/>
+      <path stroke="#ff9530" stroke-width="5" d="M11 87h9"/>
+      <path stroke="#fff" stroke-width="4" fill="none" d="M28 32l12 10-12 10m18 0h18"/>
+    </g>
+    <path fill="none" stroke="#74baff" stroke-width="32"
+      d="M98 161q12 47 83 33c78-16 75-129-1-156C116 15 90 19 86 57"/>
+    <path fill="none" stroke="#151515" stroke-width="14" stroke-dasharray="4 7"
+      d="M98 161q12 47 83 33c78-16 75-129-1-156C116 15 90 19 86 57"/>
+  </g>
+</svg>

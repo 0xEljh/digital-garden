@@ -1,0 +1,237 @@
+.detail {
+  --text: var(--chakra-colors-text-body);
+  --muted: var(--chakra-colors-text-muted);
+  --accent: var(--chakra-colors-accent);
+  --bright: var(--chakra-colors-accent-emphasized);
+  --warm: color-mix(in srgb, var(--chakra-colors-spike) 85%, var(--text));
+  --mono: var(--chakra-fonts-mono);
+  --heading: var(--chakra-fonts-heading);
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  max-width: 78rem;
+  margin-inline: auto;
+  padding: 1.5rem 2rem 4rem;
+  align-content: center;
+  min-height: calc(100svh - 5rem);
+  column-gap: 1.5rem;
+  font: 400 1rem/1.6 var(--chakra-fonts-body);
+  font-synthesis: none;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  accent-color: var(--accent);
+}
+
+.paper {
+  grid-template-areas: "links links" "header figure" "note figure" "inputs figure";
+}
+.project {
+  grid-template-areas: "links links" "header figure" "inputs figure" "note figure";
+}
+
+.detail a, .detail input { scroll-margin-top: 5rem; }
+.detail a {
+  color: var(--accent);
+  text-underline-offset: .2em;
+}
+.detail a:is(:hover, :focus-visible) { text-decoration: underline; }
+.links a, .detail figcaption a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.links {
+  grid-area: links;
+  display: flex;
+  align-items: center;
+  gap: 0 1.25rem;
+  font: 36 .875rem/1.4 var(--mono);
+  flex-wrap: wrap;
+  margin-bottom: clamp(2rem, 6vh, 5rem);
+}
+.links a:first-child {
+  margin-right: auto;
+  color: var(--muted);
+}
+.detail header { grid-area: header; align-self: end; }
+.meta, .note .stack {
+  font: 36 .9375rem/1.5 var(--mono);
+  color: var(--muted);
+}
+.meta p { display: inline; color: var(--bright); }
+.meta time { white-space: nowrap; }
+.meta, .stack { text-wrap: balance; }
+.detail h1 {
+  margin-block: .875rem 1rem;
+  font: 400 clamp(2rem, 4.45vw, 3.625rem)/1.06 var(--heading);
+  text-wrap: balance;
+}
+.project h1 { font-size: clamp(1.875rem, 3.4vw, 3rem); }
+.subtitle {
+  display: block;
+  margin-top: .75rem;
+  color: var(--bright);
+  font: 400 clamp(1rem, 1.8vw, 1.5rem)/1.32 var(--heading);
+}
+.project .subtitle {
+  font: 36 1rem/1.5 var(--mono);
+  text-wrap: pretty;
+}
+.note {
+  grid-area: note;
+  margin-block: 2rem;
+  max-width: 47ch;
+  align-self: center;
+  font-size: 1.125rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.note > * + * { margin-top: .875rem; }
+.note em { font-style: italic; }
+.note strong { font-weight: 600; }
+.note :is(ul, ol) { padding-inline-start: 1.5rem; }
+.note ul { list-style: disc; }
+.note ol { list-style: decimal; }
+.note :is(h2, h3) {
+  font: 400 1.5rem/1.3 var(--heading);
+  margin-top: 2rem;
+  color: var(--bright);
+}
+.note .stack { margin-top: 2rem; }
+.detail figure {
+  grid-area: figure;
+  margin: 0;
+  align-self: center;
+}
+.project figure {
+  align-self: start;
+  position: sticky;
+  top: 5rem;
+}
+.art {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, 62svh);
+  margin-inline: auto;
+  user-select: none;
+  font-variant-ligatures: none;
+  text-rendering: geometricPrecision;
+  overflow: clip;
+}
+.loop {
+  display: block;
+  width: 100%;
+  font: 74 12px var(--mono);
+  text-rendering: geometricPrecision;
+  font-variant-ligatures: none;
+  user-select: none;
+  white-space: pre;
+  fill: var(--text);
+}
+.shadow { fill: var(--muted); }
+.tape { fill: var(--accent); }
+.lamp, .score { fill: var(--warm); }
+.score { font: 400 119px var(--heading); }
+.success { fill: var(--text); font-size: 38px; }
+.detail figcaption {
+  margin-top: 1rem;
+  text-align: center;
+  font: 36 .875rem/1.5 var(--mono);
+  color: var(--muted);
+}
+.paper [role="status"] { color: var(--text); }
+.project figcaption {
+  max-width: 52ch;
+  margin-inline: auto;
+  min-height: 5.5rem;
+  text-wrap: balance;
+}
+.value {
+  display: block;
+  color: var(--warm);
+  font: 400 1.375rem/1.3 var(--heading);
+  margin-bottom: .375rem;
+}
+.srOnly {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.detail fieldset {
+  grid-area: inputs;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  padding: 0;
+}
+.project fieldset { margin-top: 2rem; }
+.detail legend {
+  font: 400 1.125rem/1.4 var(--heading);
+  margin-bottom: .375rem;
+  padding: 0;
+}
+.detail label {
+  display: flex;
+  gap: .875rem;
+  font: 36 .9375rem/1.5 var(--mono);
+  align-items: center;
+  width: fit-content;
+  cursor: pointer;
+  min-height: 2.75rem;
+}
+@supports (content: "[x]" / "") {
+  .detail input {
+    appearance: none;
+    margin: 0;
+    color: var(--muted);
+    font: 52 1rem/1 var(--mono);
+    cursor: pointer;
+    white-space: pre;
+  }
+  .detail input::before { content: "[ ]" / ""; }
+  .detail input:checked::before { content: "[x]" / ""; color: var(--bright); }
+  .project input::before { content: "( )" / ""; }
+  .project input:checked::before { content: "(*)" / ""; }
+}
+.detail a:focus-visible, .detail label:has(:focus-visible) {
+  outline: 2px solid var(--bright);
+  outline-offset: 2px;
+}
+.detail label:has(:focus-visible) input { outline: none; }
+@media (hover: hover) {
+  .detail label:hover { color: var(--bright); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tape text { animation: feed .32s ease-in-out; }
+  .score { animation: refresh .22s ease-out; }
+  .art pre { transition: color .25s ease-in-out; }
+}
+@keyframes feed {
+  50% { fill: var(--text); text-shadow: 0 0 4px var(--bright), 0 0 12px var(--bright); }
+}
+@keyframes refresh {
+  0% { text-shadow: 0 0 16px var(--warm); }
+}
+@media (max-width: 53rem) {
+  .detail {
+    max-width: 35rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "links" "header" "figure" "inputs" "note";
+    padding: 1rem 1rem 4rem;
+  }
+  .links { gap: 0 .75rem; margin-bottom: .875rem; font-size: .8125rem; }
+  .note { font-size: 1rem; margin-block: 1rem; }
+  .note > * + * { margin-top: .5rem; }
+  .detail label, .meta, .note .stack { font-size: .875rem; }
+  .detail h1 { margin-block: .5rem .625rem; }
+  .subtitle { margin-top: .5rem; }
+  .detail figure { position: static; margin: 1.25rem 0 .75rem; }
+  .detail figcaption { margin-top: .375rem; }
+  .project fieldset { margin-top: .5rem; }
+  .value { font-size: 1.125rem; }
+}
+@media (max-width: 24.5rem) {
+  .links a span { display: none; }
+  .detail figcaption { font-size: .8125rem; }
+}
