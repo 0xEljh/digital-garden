@@ -44,7 +44,7 @@ class LearningPackageTest(unittest.TestCase):
             self.assertEqual(writer("init")["result"], "initialized")
             receipt = writer(request={
                 "format": 1, "operation": "publish", "target": "staging",
-                "markdown": (ROOT / "examples/learning/aliasing.md").read_text(),
+                "source": (ROOT / "examples/learning/aliasing.md").read_text(),
             })
             self.assertEqual(receipt["result"], "created")
             pages = state / "current/public"

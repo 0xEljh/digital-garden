@@ -1,5 +1,5 @@
 import { parse, type DefaultTreeAdapterMap } from "parse5";
-import { decodeUtf8, MAX_PAGE, type Receipt } from "./protocol";
+import { MAX_PAGE, readLimited, Rejection, type Receipt } from "./protocol";
 
 type Address = Pick<Receipt, "slug" | "revision">;
 
@@ -41,20 +41,7 @@ async function readPage(url: string) {
     throw new VerificationError("Expected Content-Type: text/html.");
   }
   if (!response.body) throw new VerificationError("Empty response.");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = response.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > MAX_PAGE) {
-      await reader.cancel();
-      throw new VerificationError("Page too large.");
-    }
-    chunks.push(value);
-  }
-  return decodeUtf8(Buffer.concat(chunks));
+  return readLimited(response.body, MAX_PAGE);
 }
 
 export async function verify(origin: string, { slug, revision }: Address) {
@@ -68,7 +55,7 @@ export async function verify(origin: string, { slug, revision }: Address) {
         return `${view}: Missing or different revision.`;
       }
     } catch (error) {
-      const reason = error instanceof VerificationError ? error.message
+      const reason = error instanceof VerificationError || error instanceof Rejection ? error.message
         : "Could not read the page. Check connectivity, redirects and UTF-8 encoding.";
       return `${view}: ${reason}`;
     }

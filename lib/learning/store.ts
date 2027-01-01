@@ -1,6 +1,6 @@
 import {
   chmodSync, closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync,
-  readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync,
+  readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import type { Entry } from "./compile";
@@ -98,9 +98,6 @@ function change(state: State, op: Operation) {
 function writePage(path: string, html: string) {
   if (Buffer.byteLength(html) > MAX_PAGE) throw Error("Rendered page exceeds the verification limit.");
   write(path, html, 0o640);
-  if (decodeUtf8(readFileSync(path)) !== html || (statSync(path).mode & 0o777) !== 0o640) {
-    throw Error("Could not verify rendered page.");
-  }
 }
 
 async function stage(dir: string, state: State) {
@@ -167,15 +164,6 @@ export async function apply(root: string, target: Target, op: Operation) {
   renameSync(next, join(root, "current"));
   sync(root);
 
-  // Keep a separate, body-free removal record for the operator's backup.
-  // Repeating a withdrawal also completes an interrupted archive.
-  if (op.operation === "withdraw") {
-    const archive = join(root, ".withdrawn");
-    rmSync(archive, { force: true });
-    write(archive, JSON.stringify(state.reserved));
-    renameSync(archive, join(root, "withdrawn.json"));
-    sync(root);
-  }
   // Retain the previous generation for readers already resolving a page.
   // Unfinished generations from interrupted writes are also collected here.
   for (const name of readdirSync(generations)) {
