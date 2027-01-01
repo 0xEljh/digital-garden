@@ -46,7 +46,7 @@ async function readPost(filename: string) {
     await fs.readFile(path.join(POSTS_DIR, filename), "utf8")
   );
   const slug = filename.replace(/\.mdx$/, "");
-  const categories = ((data.categories ?? []) as string[]).map((category) => labelForCategory(category));
+  const categories = ((data.categories ?? []) as string[]).map(labelForCategory);
   const date: string = data.date ?? new Date().toISOString().slice(0, 10);
 
   const metadata: PostMetaData = {
