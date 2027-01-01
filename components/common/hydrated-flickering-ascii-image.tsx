@@ -1,100 +1,38 @@
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Box } from "@chakra-ui/react";
 import { FlickeringAsciiImage } from "./ascii-image";
 import { ScrambleText } from "./scramble-text";
 import { usePrefersReducedMotion } from "@/components/animations/use-prefers-reduced-motion";
 
-type FlickerProps = React.ComponentProps<typeof FlickeringAsciiImage>;
-
-interface HydratedFlickeringAsciiImageProps extends FlickerProps {
-  scrambleOnHydrate?: boolean;
-  scrambleSpeedMs?: number;
-  scrambleIterations?: number;
-}
-
-export const HydratedFlickeringAsciiImage = ({
-  precomputedAscii,
-  scrambleOnHydrate = true,
-  scrambleSpeedMs = 16,
-  scrambleIterations = 14,
-  skipConversion,
-  fontSize = "8px",
-  onReady,
-  ...props
-}: HydratedFlickeringAsciiImageProps) => {
-  const [hydrated, setHydrated] = useState(false);
-  const [showScramble, setShowScramble] = useState(false);
+/**
+ * ASCII art that scrambles once after hydration, then flickers. The server
+ * sends plain text, because the flicker markup adds a quarter to the page.
+ */
+export const HydratedFlickeringAsciiImage = ({ ascii, fontSize }: { ascii: string; fontSize: string }) => {
+  const [stage, setStage] = useState<"plain" | "scramble" | "flicker">("plain");
   const prefersReducedMotion = usePrefersReducedMotion();
-  const scrambling = showScramble && !prefersReducedMotion;
-
-  const effectiveSkipConversion =
-    typeof skipConversion === "boolean" ? skipConversion : Boolean(precomputedAscii);
+  const finish = useCallback(() => setStage("flicker"), []);
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      setHydrated(true);
-
-      if (!prefersReducedMotion && scrambleOnHydrate && precomputedAscii) {
-        setShowScramble(true);
-      }
-    });
+    const id = requestAnimationFrame(() => setStage(prefersReducedMotion ? "flicker" : "scramble"));
     return () => cancelAnimationFrame(id);
-  }, [prefersReducedMotion, scrambleOnHydrate, precomputedAscii]);
+  }, [prefersReducedMotion]);
 
-  useEffect(() => {
-    if (!prefersReducedMotion || !showScramble) return;
-    const id = requestAnimationFrame(() => setShowScramble(false));
-    return () => cancelAnimationFrame(id);
-  }, [prefersReducedMotion, showScramble]);
+  const text = {
+    as: "pre", "aria-hidden": true, fontFamily: "mono", whiteSpace: "pre", p: 4, color: "fg.muted", fontSize,
+  } as const;
+  const scrambling = stage === "scramble";
 
   return (
     <Box position="relative" width="fit-content">
-      {!hydrated && !prefersReducedMotion ? (
-        <Box
-          as="pre"
-          aria-hidden="true"
-          fontFamily="mono"
-          whiteSpace="pre"
-          p={4}
-          overflow="auto"
-          color="fg.muted"
-          fontSize={fontSize}
-        >
-          {precomputedAscii || ""}
-        </Box>
-      ) : (
+      {stage === "plain" ? <Box {...text} overflow="auto">{ascii}</Box> : (
         <Box opacity={scrambling ? 0 : 1} transition="opacity 0.25s ease-out">
-          <FlickeringAsciiImage
-            {...props}
-            precomputedAscii={precomputedAscii}
-            skipConversion={effectiveSkipConversion}
-            fontSize={fontSize}
-            onReady={onReady}
-            ambientEnabled={!scrambling}
-          />
+          <FlickeringAsciiImage ascii={ascii} fontSize={fontSize} ambientEnabled={!scrambling} />
         </Box>
       )}
-
-      {hydrated && scrambling && precomputedAscii && (
-        <Box aria-hidden="true" position="absolute" inset={0} pointerEvents="none">
-          <Box
-            as="pre"
-            fontFamily="mono"
-            whiteSpace="pre"
-            p={4}
-            overflow="hidden"
-            color="fg.muted"
-            fontSize={fontSize}
-          >
-            <ScrambleText
-              text={precomputedAscii}
-              startScrambled
-              speedMs={scrambleSpeedMs}
-              maxIterations={scrambleIterations}
-              animateOn="mount"
-              onComplete={() => setShowScramble(false)}
-            />
-          </Box>
+      {scrambling && (
+        <Box {...text} position="absolute" inset={0} pointerEvents="none" overflow="hidden">
+          <ScrambleText text={ascii} onComplete={finish} />
         </Box>
       )}
     </Box>

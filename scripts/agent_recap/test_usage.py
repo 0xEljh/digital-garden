@@ -5,10 +5,7 @@ import sqlite3
 import unittest
 from datetime import UTC, datetime, timedelta
 
-if __package__:
-    from .usage import usage
-else:
-    from usage import usage
+from usage import usage
 
 
 MONDAY = "2025-01-06"

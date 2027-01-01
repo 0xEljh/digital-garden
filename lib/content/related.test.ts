@@ -20,7 +20,6 @@ const cand = (
   title: slug.toUpperCase(),
   categories: [],
   date: "2026-01-01",
-  stage: "sighted",
   ...over,
 });
 
@@ -86,15 +85,15 @@ describe("deriveRelated", () => {
   test("an edge candidate that also shares a category keeps the edge reason but outscores a plain edge", () => {
     const t = target({
       categories: ["nlp"],
-      outgoing: [edge("both", "inline"), edge("plain", "inline")],
+      outgoing: [edge("z-both", "inline"), edge("plain", "inline")],
     });
     const picks = deriveRelated(t, [
       cand("plain"),
-      cand("both", { categories: ["nlp"] }),
+      cand("z-both", { categories: ["nlp"] }),
     ]);
-    expect(picks.map((p) => p.slug)).toEqual(["both", "plain"]); // 3 vs 2
-    expect(picks.find((p) => p.slug === "both")?.reason).toBe("linked");
-    expect(picks.find((p) => p.slug === "both")?.sharedCategory).toBeUndefined();
+    expect(picks.map((p) => p.slug)).toEqual(["z-both", "plain"]); // 3 vs 2
+    expect(picks.find((p) => p.slug === "z-both")?.reason).toBe("linked");
+    expect(picks.find((p) => p.slug === "z-both")?.sharedCategory).toBeNull();
   });
 
   test("multiple shared categories accumulate score", () => {

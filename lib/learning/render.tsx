@@ -9,17 +9,14 @@ import { Reader, type Listing, type Page } from "./reader/page";
 const source = (path: string) => join(import.meta.dir, path);
 
 async function clientScript() {
-  const bundle = await Bun.build({
+  const { outputs: [script] } = await Bun.build({
     entrypoints: [source("reader/client.tsx")],
     target: "browser",
     format: "iife",
     minify: true,
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
   });
-  if (!bundle.success || bundle.outputs.length !== 1) {
-    throw new AggregateError(bundle.logs, "Expected one standalone learning reader script");
-  }
-  return (await bundle.outputs[0].text()).replaceAll(/<\/script/gi, "<\\/script");
+  return (await script.text()).replaceAll(/<\/script/gi, "<\\/script");
 }
 
 async function font(name: string, weight: string, file: string, style = "normal") {

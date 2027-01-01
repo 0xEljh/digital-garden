@@ -1,5 +1,3 @@
-import type { Readable } from "node:stream";
-
 export const FORMAT = 1;
 export const MAX_MARKDOWN = 64 * 1024;
 // Room for an HTML article with embedded fonts, images and data.
@@ -56,12 +54,12 @@ export function decodeUtf8(bytes: Uint8Array) {
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
 }
 
-export async function readLimited(stream: Readable, limit: number) {
-  const chunks: Buffer[] = [];
+export async function readLimited(stream: AsyncIterable<Uint8Array>, limit: number) {
+  const chunks: Uint8Array[] = [];
   let size = 0;
   for await (const chunk of stream) {
     size += chunk.length;
-    if (size > limit) throw new Rejection("invalid", `Input exceeds ${limit} bytes.`);
+    if (size > limit) throw new Rejection("invalid", `Too large. The limit is ${limit} bytes.`);
     chunks.push(chunk);
   }
   try {

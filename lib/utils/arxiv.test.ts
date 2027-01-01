@@ -26,14 +26,12 @@ const MULTI_AUTHOR_ENTRY = FEED.replace(
    <published>`
 );
 
-// An id_list hit for a nonexistent ID returns a feed with an <entry> whose
-// title is "Error" and no published date — treat anything without a real
-// title+id as a miss.
-const EMPTY_FEED = `<?xml version='1.0' encoding='UTF-8'?>
-<feed xmlns="http://www.w3.org/2005/Atom">
-  <title>arXiv Query</title>
-  <opensearch:totalResults xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">0</opensearch:totalResults>
-</feed>`;
+const EMPTY_FEED = FEED.replace(/<entry>[\s\S]*<\/entry>/, "");
+
+// arXiv answers a malformed ID with an entry titled "Error".
+const ERROR_FEED = FEED
+  .replace(/<title>Fast[\s\S]*?<\/title>/, "<title>Error</title>")
+  .replace("abs/1911.02150v1", "api/errors#incorrect_id_format");
 
 describe("parseArxivAtom", () => {
   it("extracts title, authors, year, abstract from a single-entry feed", () => {
@@ -62,7 +60,8 @@ describe("parseArxivAtom", () => {
     ]);
   });
 
-  it("returns null for a feed with no entry", () => {
+  it("returns null for a feed with no entry or an error entry", () => {
     expect(parseArxivAtom(EMPTY_FEED)).toBeNull();
+    expect(parseArxivAtom(ERROR_FEED)).toBeNull();
   });
 });

@@ -29,7 +29,7 @@ test("activity ranks five tools and chats against their full category totals", (
 test("weekly activity averages use recorded calendar weeks without projecting partial days", () => {
   const day = { total: 7200, dev: 3600, design: 2400, chat: 1200 };
   const data = report([], [
-    { ...day, start: Date.parse("2026-11-23"), partial: true,
+    { ...day, start: Date.parse("2026-11-23"),
       tools: [{ name: "T3 Code", seconds: 3539.5 }], chats: [{ name: "Claude", seconds: 45 }] },
     { ...day, start: Date.parse("2026-11-24") },
     { ...day, start: Date.parse("2026-12-14") },

@@ -13,19 +13,16 @@ const rec = (
 });
 
 const records: SearchRecord[] = [
+  // Listed first, so only the title weight can rank "a" above it.
+  rec({ id: "b", title: "GPU kernels", text: "attention on gpus" }),
   rec({ id: "a", title: "Attention is all you need" }),
-  rec({
-    id: "b",
-    title: "GPU programming, an intro",
-    text: "gpu programming, an intro. mentions attention briefly.",
-  }),
   rec({ id: "c", title: "Eigenform" }),
 ];
 
 describe("search", () => {
   test("empty query returns all records in index order (capped by limit)", () => {
     const out = search(records, "");
-    expect(out.map((r) => r.record.id)).toEqual(["a", "b", "c"]);
+    expect(out.map((r) => r.record.id)).toEqual(["b", "a", "c"]);
   });
 
   test("drops records that do not match", () => {

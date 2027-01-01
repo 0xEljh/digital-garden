@@ -35,7 +35,7 @@ export default function Document() {
           href="/atom.xml"
         />
       </Head>
-      <body className="antialiased">
+      <body>
         <Main />
         <NextScript />
       </body>

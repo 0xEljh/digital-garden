@@ -1,52 +1,33 @@
 import { HStack, Stack, Text } from "@chakra-ui/react";
-import type { Stage } from "@/lib/content/schema";
-import { glyphForStage } from "@/lib/content/schema";
-import { fmtDate } from "@/lib/content/format";
-import { StageBadge } from "./stage-badge";
-
-/** The pre-rendered preview payload an internal log link shows on hover. */
-export interface LinkPreview {
-  slug: string;
-  title: string;
-  excerpt: string;
-  url: string;
-  stage?: Stage;
-  tended?: string;
-}
+import { STAGE_GLYPH } from "@/lib/content/schema";
+import type { SearchRecord } from "@/lib/search/types";
+import { displayDate } from "./archive";
 
 /**
  * gwern-lite hover preview: state glyph + title · excerpt · state/updated.
  * The card chrome (bg, border) lives on HoverCardContent; this is the body.
  */
-export function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
+export function LinkPreviewCard({ post }: { post: SearchRecord }) {
   return (
     <Stack gap={1.5}>
       <HStack gap={2} align="baseline">
-        {preview.stage && (
-          <Text
-            as="span"
-            color={`state.${preview.stage}`}
-            fontFamily="mono"
-            fontSize="sm"
-            aria-hidden="true"
-          >
-            {glyphForStage(preview.stage)}
+        {post.stage && (
+          <Text as="span" color={`state.${post.stage}`} fontFamily="mono" fontSize="sm" aria-hidden="true">
+            {STAGE_GLYPH[post.stage]}
           </Text>
         )}
         <Text fontFamily="heading" fontSize="sm" color="text.body" lineClamp={2}>
-          {preview.title}
+          {post.title}
         </Text>
       </HStack>
 
-      {preview.excerpt && (
-        <Text fontSize="xs" color="text.meta" lineHeight={1.5} lineClamp={3}>
-          {preview.excerpt}
-        </Text>
-      )}
+      <Text fontSize="xs" color="text.meta" lineHeight={1.5} lineClamp={3}>
+        {post.subtitle}
+      </Text>
 
       <HStack gap={2} color="text.meta" fontFamily="mono" fontSize="xs">
-        {preview.stage && <StageBadge stage={preview.stage} />}
-        {preview.tended && <Text as="span">· updated {fmtDate(preview.tended)}</Text>}
+        <Text as="span" color={`state.${post.stage}`}>[{post.stage}]</Text>
+        {post.tended && <Text as="span">· updated {displayDate(post.tended)}</Text>}
       </HStack>
     </Stack>
   );

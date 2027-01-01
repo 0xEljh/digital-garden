@@ -6,14 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-if __package__:
-    from .helpers import helpers
-    from .test_usage import MONDAY, SOL, at
-    from .usage import _ms, usage
-else:
-    from helpers import helpers
-    from test_usage import MONDAY, SOL, at
-    from usage import _ms, usage
+from helpers import helpers
+from test_usage import MONDAY, SOL, at
+from usage import _ms, usage
 
 WEEK = 604800
 OPUS = "claude-opus-5-6"

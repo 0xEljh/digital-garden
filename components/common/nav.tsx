@@ -34,7 +34,7 @@ export const NavbarLinks = (props: StackProps) => {
 };
 
 export function NavBar() {
-  const palette = useCommandPalette();
+  const openPalette = useCommandPalette();
   const { pathname } = useRouter();
   return (
     <NavigationBar
@@ -45,7 +45,7 @@ export function NavBar() {
           {label}
         </Link>
       )}
-      search={() => palette.open("nav")}
+      search={() => openPalette("nav")}
     />
   );
 }

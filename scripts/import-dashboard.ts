@@ -4,7 +4,7 @@ import { agentReportVersion, parseWeeks } from "../lib/dashboard/agents";
 
 const source = process.argv[2];
 if (!source || process.argv.length !== 3) {
-  console.error("Usage: bun scripts/import-dashboard.ts normalized.json");
+  console.error("Usage: bun scripts/import-dashboard.ts report.json");
   process.exit(1);
 }
 
@@ -18,7 +18,7 @@ async function load() {
 }
 
 try {
-  const weeks = parseWeeks(await load(), "normalized");
+  const weeks = parseWeeks(await load());
   const dir = join(process.cwd(), "data");
   await mkdir(dir, { recursive: true });
   const temp = join(dir, `dashboard-${process.pid}.json`);

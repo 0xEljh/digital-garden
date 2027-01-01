@@ -10,10 +10,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-if __package__:
-    from .usage import TIMED_TOOLS, TIMED_TYPES, _cost, _merge, _ms, _query, _waits
-else:
-    from usage import TIMED_TOOLS, TIMED_TYPES, _cost, _merge, _ms, _query, _waits
+from usage import TIMED_TOOLS, TIMED_TYPES, _cost, _merge, _ms, _query, _waits
 
 
 @dataclass(frozen=True)

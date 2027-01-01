@@ -119,8 +119,7 @@ Set `slug` to the address to remove. In the host session, run:
 ```
 
 Check for 404, absence from the index, and the slug in the manifest's
-`reserved` list. Repeat an interrupted withdrawal to finish the local
-removal record. The previous generation can still contain the body.
+`reserved` list. The previous generation can still contain the body.
 
 ## Change or roll back the renderer
 

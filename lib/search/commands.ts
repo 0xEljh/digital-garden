@@ -130,7 +130,6 @@ export const COMMANDS: Command[] = [
   ),
   cmd("portfolio", "projects & work", "navigate", (ctx) => ctx.navigate("/portfolio")),
   cmd("dashboard", "time-accounting", "navigate", (ctx) => ctx.navigate("/dashboard")),
-  // cmd("rss", "subscribe", "navigate", (ctx) => ctx.navigate("/rss.xml")),
   // Eggs — hidden from the browse list; resolve when typed toward.
   cmd("whoami", "?", "egg", (ctx) => ctx.printLine("behind the glass.")),
   cmd("respawn", "?", "egg", (ctx) => ctx.navigate("/")),

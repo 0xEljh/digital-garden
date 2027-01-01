@@ -36,7 +36,7 @@ export function useAmbientMotion<T extends Element>({
   const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
-    if (!element || typeof IntersectionObserver === "undefined") return;
+    if (!element) return;
 
     let observing = true;
     const observer = new IntersectionObserver((entries) => {

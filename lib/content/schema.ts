@@ -20,13 +20,6 @@ export const STAGE_GLYPH: Record<Stage, string> = {
   mapped: "❋",
 };
 
-export function glyphForStage(stage: Stage): string {
-  return STAGE_GLYPH[stage];
-}
-
-export const CONFIDENCES = ["speculative", "likely", "solid"] as const;
-export type Confidence = (typeof CONFIDENCES)[number];
-
 export function coerceStage(raw: unknown): { stage: Stage; warning?: string } {
   if (raw == null) return { stage: DEFAULT_STAGE };
   if (typeof raw === "string" && (STAGES as readonly string[]).includes(raw)) {
@@ -36,20 +29,6 @@ export function coerceStage(raw: unknown): { stage: Stage; warning?: string } {
     stage: DEFAULT_STAGE,
     warning: `unknown stage "${String(raw)}", defaulted to ${DEFAULT_STAGE}`,
   };
-}
-
-export function coerceConfidence(raw: unknown): {
-  confidence?: Confidence;
-  warning?: string;
-} {
-  if (raw == null) return {};
-  if (
-    typeof raw === "string" &&
-    (CONFIDENCES as readonly string[]).includes(raw)
-  ) {
-    return { confidence: raw as Confidence };
-  }
-  return { warning: `unknown confidence "${String(raw)}", ignored` };
 }
 
 /**

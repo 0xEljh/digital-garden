@@ -1,8 +1,7 @@
-import type { BoxProps, ContainerProps } from "@chakra-ui/react";
-import { Container } from "@chakra-ui/react";
+import type { ContainerProps } from "@chakra-ui/react";
+import { Container, Heading } from "@chakra-ui/react";
 import type { MDXComponents } from "mdx/types";
 import { EntryLink } from "@/components/log/entry-link";
-import { AnimatedHeading } from "@/components/animations/animated-heading";
 import {
   CodeBlock,
   CaptionedImage,
@@ -17,8 +16,8 @@ import {
   LayerDiagram,
   Layer,
   LayerRow,
-  InlineLatex,
   VarTooltip,
+  InlineLatex,
   MemoryComparison,
   BlockSparsityGrid,
   KernelWalkthrough,
@@ -30,34 +29,33 @@ interface StyledProseProps extends ContainerProps {
 }
 
 export const mdxComponents: MDXComponents = {
-  h1: (p: Record<string, unknown>) => <AnimatedHeading level={1} {...p} />,
-  h2: (p: Record<string, unknown>) => <AnimatedHeading level={2} {...p} />,
-  h3: (p: Record<string, unknown>) => <AnimatedHeading level={3} {...p} />,
-  pre: CodeBlock as React.ComponentType<BoxProps>,
-  Callout: Callout as React.ComponentType<BoxProps>,
-  CaptionedImage: CaptionedImage as React.ComponentType<BoxProps>,
-  CaptionedVideo: CaptionedVideo as React.ComponentType<BoxProps>,
-  Timeline: Timeline as React.ComponentType<BoxProps>,
-  TimelineEntry: TimelineEntry as React.ComponentType<BoxProps>,
-  ElasticSlider: ElasticSlider as React.ComponentType<BoxProps>,
-  PaperPreview: PaperPreview as React.ComponentType<BoxProps>,
-  GithubPreview: GithubPreview as React.ComponentType<BoxProps>,
-  VariableEquation: VariableEquation as React.ComponentType<BoxProps>,
-  LayerDiagram: LayerDiagram as React.ComponentType<BoxProps>,
-  Layer: Layer as React.ComponentType<BoxProps>,
-  LayerRow: LayerRow as React.ComponentType<BoxProps>,
-  InlineLatex: InlineLatex as React.ComponentType<BoxProps>,
-  VarTooltip: VarTooltip as React.ComponentType<BoxProps>,
-  MemoryComparison: MemoryComparison as React.ComponentType<BoxProps>,
-  BlockSparsityGrid: BlockSparsityGrid as React.ComponentType<BoxProps>,
-  KernelWalkthrough: KernelWalkthrough as React.ComponentType<BoxProps>,
-  TiledMatmul: TiledMatmul as React.ComponentType<BoxProps>,
-  EntryLink: EntryLink as React.ComponentType<BoxProps>,
+  h1: (p: Record<string, unknown>) => <Heading as="h1" {...p} />,
+  h2: (p: Record<string, unknown>) => <Heading as="h2" {...p} />,
+  h3: (p: Record<string, unknown>) => <Heading as="h3" {...p} />,
+  pre: CodeBlock,
+  Callout,
+  CaptionedImage,
+  CaptionedVideo,
+  Timeline,
+  TimelineEntry,
+  ElasticSlider,
+  PaperPreview,
+  GithubPreview,
+  VariableEquation,
+  LayerDiagram,
+  Layer,
+  LayerRow,
+  VarTooltip,
+  InlineLatex,
+  MemoryComparison,
+  BlockSparsityGrid,
+  KernelWalkthrough,
+  TiledMatmul,
+  EntryLink,
   a: (p: Record<string, unknown>) => <EntryLink {...p} />,
 };
 
 export function StyledProse({ children, ...props }: StyledProseProps) {
-
   return (
     <Container
       mx="auto"
@@ -92,7 +90,6 @@ export function StyledProse({ children, ...props }: StyledProseProps) {
         "& p, & li": {
           fontSize: "clamp(1rem, 2.5vw, 1.125rem)",
           lineHeight: 1.75,
-          // fontWeight: "50",
         },
         "& ul, & ol": {
           paddingInlineStart: "2rem",

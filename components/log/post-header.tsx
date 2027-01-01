@@ -120,7 +120,6 @@ export function PostHeader({ view, ...props }: NavigationProps & { view: View })
       <div className={styles.details}>
         {displayDate(post.tended) !== displayDate(post.date) &&
           <time dateTime={post.tended}>updated {displayDate(post.tended)}</time>}
-        {post.confidence && <span>confidence: {post.confidence}</span>}
         {view === "logbook" && post.categories.map(category => (
           <Link key={category} href={archiveHref(view, slugifyCategory(category))}>{category}</Link>
         ))}

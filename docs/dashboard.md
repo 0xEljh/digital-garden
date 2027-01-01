@@ -87,8 +87,9 @@ pause delivery and use the manual import on the server before resuming.
 
 ## Import weekly agent totals
 
-1. Prepare a JSON file outside the public directory. Use the following
-   example as the shape for one week. Use the same standard list prices
+1. Prepare a JSON file outside the public directory. The exporter prints this
+   format when you run it without options, so start from its output for a
+   correction. This example shows one week. Use the same standard list prices
    across all weeks. If you change the pricing basis, record the new source
    and snapshot date in step 3 and recalculate all weeks together.
 
@@ -101,15 +102,11 @@ pause delivery and use the manual import on the server before resuming.
        "models": {
          "Claude Opus 5.5": {
            "seconds": 720, "runs": 2,
-           "pricing": [{
-             "runs": 2,
-             "tokens": [100000, 300000, 20000, 5000],
-             "usdPerMillion": [5, 0.50, 6.25, 25]
-           }]
+           "pricedRuns": 2, "apiMicros": 900000
          },
          "GPT-6.1 Sol": {
            "seconds": 180, "runs": 1,
-           "pricing": []
+           "pricedRuns": 0, "apiMicros": null
          }
        },
        "handoffs": [{"from": "Claude Opus 5.5", "to": "GPT-6.1 Sol", "count": 1}],
@@ -140,13 +137,12 @@ pause delivery and use the manual import on the server before resuming.
    For a known idle week use `completedRuns: 0`, empty objects for `models`,
    `userSkills`, `agentSkills`, and `returningAgents`, an empty `handoffs` array,
    and `unresolved: 0`.
-3. Group measured runs with complete usage by rate in `pricing`. Include a run
-   in at most one group. Supply four disjoint token counts and matching USD
-   rates per million tokens: fresh input, cache reads, cache writes, and output.
-   Use zero for a known unused category. Omit runs with unknown costs from
-   `pricing`. Use `[]` if none qualify. The importer rounds once per model
-   per week. The page sums known estimates and flags partial timing or
-   pricing coverage. A dash means unavailable. An idle week costs zero.
+3. Set `pricedRuns` to the measured runs with complete usage and a known price.
+   Set `apiMicros` to their estimated USD in millionths, or `null` if there are
+   none. Price fresh input, cache reads, cache writes and output separately.
+   Round once per model per week. The page sums known estimates and flags
+   partial timing or pricing coverage. A dash means unavailable. An idle week
+   costs zero.
 
    For the 28 Dec 2026 LiteLLM snapshot, use standard rates without speed,
    context, or extended cache premiums. Price a T3 run from its own usage
@@ -191,18 +187,14 @@ pause delivery and use the manual import on the server before resuming.
    uses and `null` for missing telemetry. If any reported week has `null`,
    the period shows that ranking as unavailable. You can still select a week
    with data. Select **Show all** to expand a ranking beyond six names.
-6. From the repository root, run `bun scripts/import-dashboard.ts normalized.json`.
+6. From the repository root, run `bun scripts/import-dashboard.ts report.json`.
    A successful import replaces `data/dashboard.json` with the validated
-   weeks. Each model now contains `seconds`, `runs`, `pricedRuns`, and `apiMicros` (estimated
-   USD in millionths, or `null`). Token counts and prices stay out of this file.
-   You can supply this aggregate directly. Reload `/dashboard` to verify
-   the date range and totals.
+   weeks. Reload `/dashboard` to verify the date range and totals.
 
 ## Include peak days
 
 If you have run-level evidence, add `daily` to each week that you can
-reconstruct. Both the normalized input and the public report accept the
-same seven entries in order, Monday through Sunday. For the example above,
+reconstruct: seven entries in order, Monday through Sunday. For the example above,
 suppose the two priced runs finished on Monday and the other on Wednesday:
 
 ```json

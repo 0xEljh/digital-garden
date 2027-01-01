@@ -10,8 +10,8 @@ import {
 } from "@chakra-ui/react";
 import { Link } from "@/components/ui/link";
 import { GetStaticProps } from "next";
-import { HERO_ASCII } from "@/components/common/ascii-assets";
-import { HydratedFlickeringAsciiImage } from "@/components/common";
+import asciiAssets from "@/lib/generated/ascii-assets.json";
+import { HydratedFlickeringAsciiImage } from "@/components/common/hydrated-flickering-ascii-image";
 import { loadPortfolioEntriesMetadata } from "@/lib/utils/portfolio";
 import { loadPostsMetadata } from "@/lib/utils/posts";
 import type { PortfolioEntry } from "@/types/portfolio";
@@ -21,33 +21,20 @@ import { readDashboardPreview, type DashboardPreviewData } from "@/lib/dashboard
 import { SocialBar } from "@/components/common/social-bar";
 import { PortfolioPreview } from "@/components/portfolio/portfolio-preview";
 import { DashboardPreview } from "@/components/dashboard/dashboard-preview";
-import { ReactElement, useEffect, useState, useMemo } from "react";
+import { ReactElement, useEffect } from "react";
 import { useAnalytics } from "@/components/common/analytics-provider";
 import { CategoryTags } from "@/components/log/category-tag";
-
-type SortMode = "recent" | "popular";
 
 const HeroSection = ({
   analyticsData,
 }: {
   analyticsData: DashboardPreviewData;
 }) => {
-  const precomputedAscii = HERO_ASCII.widths["300"];
-
   return (
     <Stack p={4} alignItems="center" gap={6}>
       <Stack alignItems="center" maxW="full">
         <Link href="/dashboard" aria-label="Open activity stats">
-          <HydratedFlickeringAsciiImage
-            imagePath="/emiya_kiritsugu-small.png"
-            width={300}
-            sampleFactor={12}
-            fontSize="1.8px"
-            precomputedAscii={precomputedAscii}
-            scrambleOnHydrate
-            scrambleSpeedMs={14}
-            scrambleIterations={14}
-          />
+          <HydratedFlickeringAsciiImage ascii={asciiAssets.hero} fontSize="1.8px" />
         </Link>
         <Text
           fontSize={{ base: "lg", md: "xl" }}
@@ -67,68 +54,15 @@ const HeroSection = ({
 
 const ExpeditionLog = ({ posts }: { posts: PostMetaData[] }) => {
   const posthog = useAnalytics();
-  const [sortMode, setSortMode] = useState<SortMode>("recent");
-
-  const sortedPosts = useMemo(() => {
-    if (sortMode === "popular") {
-      // Stub: popularity sort not yet implemented (needs page view tracking).
-      // Falls back to recency for now.
-      return posts;
-    }
-    return posts;
-  }, [posts, sortMode]);
 
   return (
     <Stack gap={4} align="left">
-      <HStack justify="space-between" align="baseline">
-        <Heading size="md" fontFamily="heading">
-          recent log
-        </Heading>
-        <HStack gap={1}>
-          {(["recent", "popular"] as const).map((mode) => (
-            <Box
-              key={mode}
-              as="button"
-              px={2}
-              py={0.5}
-              fontSize="xs"
-              fontFamily="mono"
-              borderRadius="sm"
-              cursor={mode === "popular" ? "not-allowed" : "pointer"}
-              transition="all 0.2s"
-              bg={sortMode === mode ? "accent.subtle" : "transparent"}
-              opacity={mode === "popular" ? 0.5 : 1}
-              color={
-                mode === "popular"
-                  ? "text.meta"
-                  : sortMode === mode
-                    ? "accent.emphasized"
-                    : "fg.muted"
-              }
-              borderWidth="1px"
-              borderColor={sortMode === mode ? "edge.accent" : "edge.muted"}
-              _hover={
-                mode === "popular"
-                  ? {}
-                  : { borderColor: "accent", color: "accent.emphasized" }
-              }
-              onClick={() => {
-                if (mode !== "popular") setSortMode(mode);
-              }}
-              title={
-                mode === "popular"
-                  ? "not wired up yet"
-                  : undefined
-              }
-            >
-              {mode}
-            </Box>
-          ))}
-        </HStack>
-      </HStack>
+      <Heading size="md" fontFamily="heading">
+        recent log
+      </Heading>
 
       <Stack gap={0}>
-        {sortedPosts.map((post, i) => (
+        {posts.map((post, i) => (
           <Box
             key={post.slug}
             asChild
@@ -137,7 +71,7 @@ const ExpeditionLog = ({ posts }: { posts: PostMetaData[] }) => {
               bg: "surface.raised/30",
             }}
             transition="all 0.2s"
-            borderBottom={i < sortedPosts.length - 1 ? "1px solid" : "none"}
+            borderBottom={i < posts.length - 1 ? "1px solid" : "none"}
             borderColor="edge.muted"
             py={3}
           >

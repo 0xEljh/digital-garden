@@ -1,10 +1,4 @@
-/**
- * Single source of truth for site-level identity.
- *
- * `head-meta.tsx` previously defaulted the site URL to "" (silently breaking
- * canonical/OG links when NEXT_PUBLIC_SITE_URL was unset); the feed/sitemap
- * generator and JSON-LD also need these values, so they live here once.
- */
+/** Site-level identity: metadata, feeds, sitemap and JSON-LD all read it from here. */
 export const SITE = {
   url: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://0xeljh.com").replace(
     /\/$/,

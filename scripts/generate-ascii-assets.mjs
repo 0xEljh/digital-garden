@@ -114,11 +114,6 @@ const imageToAsciiData = async ({ inputPath, width, cellAspect = 0.4 }) => {
   };
 };
 
-const imageToAscii = async (options) => {
-  const { ascii } = await imageToAsciiData(options);
-  return ascii;
-};
-
 const hasHighlightedNeighbor = (mask, y, x) => {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
@@ -423,24 +418,8 @@ const main = async () => {
   const outDir = path.join(repoRoot, "lib", "generated");
   const outFile = path.join(outDir, "ascii-assets.json");
 
-  const widths = [140, 200, 300];
-
-  const assets = {
-    hero: {
-      imagePath: "/emiya_kiritsugu-small.png",
-      cellAspect: 0.4,
-      widths: {},
-    },
-  };
-
-  for (const w of widths) {
-    console.log(`[ascii] generating hero width=${w}`);
-    const ascii = await imageToAscii({ inputPath: heroInput, width: w, cellAspect: 0.4 });
-    assets.hero.widths[w] = ascii;
-  }
-
-  // Generate portfolio icons
-  assets.portfolioIcons = {};
+  const { ascii: hero } = await imageToAsciiData({ inputPath: heroInput, width: 300 });
+  const assets = { hero, portfolioIcons: {} };
   const highlightStats = [];
 
   for (const [iconName, config] of Object.entries(iconConfigs)) {
@@ -451,58 +430,45 @@ const main = async () => {
 
     console.log(`[ascii] generating ${iconName} width=${effectiveWidth}`);
 
-    try {
-      const asciiData = await imageToAsciiData({
-        inputPath,
-        width: effectiveWidth,
-        cellAspect: 0.4,
+    const asciiData = await imageToAsciiData({ inputPath, width: effectiveWidth });
+
+    const iconAsset = {
+      ascii: asciiData.ascii,
+      effectiveWidth,
+    };
+
+    const highlightConfig = normalizeHighlightConfig(config.highlight);
+    if (highlightConfig) {
+      const mode = highlightConfig.maskPath ? "mask" : "auto";
+      const highlightMask = mode === "mask"
+        ? await sampleMaskImage({
+          inputPath: getPublicAssetPath(repoRoot, highlightConfig.maskPath),
+          width: asciiData.width,
+          height: asciiData.height,
+          threshold: highlightConfig.maskThreshold ?? HIGHLIGHT_DEFAULTS.maskThreshold,
+        })
+        : undefined;
+      const highlightResult = buildHighlightFromCells({
+        rows: asciiData.rows,
+        cells: asciiData.cells,
+        config: highlightConfig,
+        mode,
+        mask: highlightMask,
+        iconName,
       });
 
-      const iconAsset = {
-        ascii: asciiData.ascii,
-        width: PORTFOLIO_ICON_WIDTH,
-        effectiveWidth,
-      };
+      highlightStats.push({
+        iconName,
+        ...highlightResult.stats,
+        emitted: Boolean(highlightResult.highlight),
+      });
 
-      if (typeof config.fontSizeRatio === "number") {
-        iconAsset.fontSizeRatio = config.fontSizeRatio;
+      if (highlightResult.highlight) {
+        iconAsset.highlight = highlightResult.highlight;
       }
-
-      const highlightConfig = normalizeHighlightConfig(config.highlight);
-      if (highlightConfig) {
-        const mode = highlightConfig.maskPath ? "mask" : "auto";
-        const highlightMask = mode === "mask"
-          ? await sampleMaskImage({
-            inputPath: getPublicAssetPath(repoRoot, highlightConfig.maskPath),
-            width: asciiData.width,
-            height: asciiData.height,
-            threshold: highlightConfig.maskThreshold ?? HIGHLIGHT_DEFAULTS.maskThreshold,
-          })
-          : undefined;
-        const highlightResult = buildHighlightFromCells({
-          rows: asciiData.rows,
-          cells: asciiData.cells,
-          config: highlightConfig,
-          mode,
-          mask: highlightMask,
-          iconName,
-        });
-
-        highlightStats.push({
-          iconName,
-          ...highlightResult.stats,
-          emitted: Boolean(highlightResult.highlight),
-        });
-
-        if (highlightResult.highlight) {
-          iconAsset.highlight = highlightResult.highlight;
-        }
-      }
-
-      assets.portfolioIcons[iconName] = iconAsset;
-    } catch (err) {
-      console.error(`[ascii] failed to generate ${iconName}: ${err.message}`);
     }
+
+    assets.portfolioIcons[iconName] = iconAsset;
   }
 
   if (highlightStats.length > 0) {

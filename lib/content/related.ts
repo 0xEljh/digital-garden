@@ -6,7 +6,6 @@
  * of the build script so the weighting can be tuned and unit-tested in isolation.
  */
 import type { GraphEdge } from "./link-graph";
-import type { Stage } from "./schema";
 
 export interface RelatedTarget {
   slug: string;
@@ -20,7 +19,6 @@ export interface RelatedCandidate {
   title: string;
   categories: string[];
   date: string;
-  stage: Stage;
 }
 
 export type RelatedReason = "related" | "linked" | "shared";
@@ -28,11 +26,9 @@ export type RelatedReason = "related" | "linked" | "shared";
 export interface RelatedPick {
   slug: string;
   title: string;
-  stage: Stage;
   reason: RelatedReason;
   /** Set only when the dominant signal is a shared category. */
-  sharedCategory?: string;
-  score: number;
+  sharedCategory: string | null;
 }
 
 const WEIGHT = { related: 3, inline: 2, category: 1 } as const;
@@ -50,49 +46,29 @@ export function deriveRelated(
 ): RelatedPick[] {
   const edgeKind = new Map(target.outgoing.map((e) => [e.to, e.kind]));
 
-  const picks: RelatedPick[] = [];
-  for (const c of candidates) {
-    if (c.slug === target.slug) continue; // never relate to self
+  const picks: { pick: RelatedPick; score: number; date: string }[] = [];
+  for (const { slug, title, categories, date } of candidates) {
+    if (slug === target.slug) continue; // never relate to self
 
-    const kind = edgeKind.get(c.slug);
-    const shared = sharedCategories(target.categories, c.categories);
-
-    let score = shared.length * WEIGHT.category;
-    let reason: RelatedReason;
-    let sharedCategory: string | undefined;
-
-    if (kind === "related") {
-      score += WEIGHT.related;
-      reason = "related";
-    } else if (kind === "inline") {
-      score += WEIGHT.inline;
-      reason = "linked";
-    } else if (shared.length > 0) {
-      reason = "shared";
-      sharedCategory = shared[0];
-    } else {
-      continue; // no edge, no shared topic — not a neighbor
-    }
+    const kind = edgeKind.get(slug);
+    const shared = sharedCategories(target.categories, categories);
+    if (!kind && shared.length === 0) continue; // not a neighbor
 
     picks.push({
-      slug: c.slug,
-      title: c.title,
-      stage: c.stage,
-      reason,
-      sharedCategory,
-      score,
+      pick: {
+        slug,
+        title,
+        reason: kind === "related" ? "related" : kind ? "linked" : "shared",
+        sharedCategory: kind ? null : shared[0],
+      },
+      score: shared.length * WEIGHT.category + (kind ? WEIGHT[kind] : 0),
+      date,
     });
   }
 
   // Highest score first; ties broken by recency, then slug — fully deterministic.
-  const byDate = new Map(candidates.map((c) => [c.slug, c.date]));
-  picks.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    const da = byDate.get(a.slug) ?? "";
-    const db = byDate.get(b.slug) ?? "";
-    if (db !== da) return db < da ? -1 : 1; // newer date first
-    return a.slug < b.slug ? -1 : 1;
-  });
-
-  return picks.slice(0, limit);
+  picks.sort((a, b) =>
+    b.score - a.score || b.date.localeCompare(a.date) || a.pick.slug.localeCompare(b.pick.slug)
+  );
+  return picks.slice(0, limit).map(({ pick }) => pick);
 }

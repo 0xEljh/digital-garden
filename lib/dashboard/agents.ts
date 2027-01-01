@@ -61,27 +61,6 @@ function model(name: unknown): Model {
   return match;
 }
 
-// Disjoint fresh input, cache read, cache write and output buckets. Dollars
-// per million tokens are microdollars per token. Round once per model/week.
-function estimate(pricing: unknown) {
-  if (!Array.isArray(pricing)) throw Error("Expected pricing buckets");
-  let total = 0;
-  let pricedRuns = 0;
-  for (const bucket of pricing) {
-    const { runs, tokens, usdPerMillion: rates } = fields(bucket, ["runs", "tokens", "usdPerMillion"]);
-    if (!Array.isArray(tokens) || !Array.isArray(rates) || tokens.length !== 4 || rates.length !== 4) {
-      throw Error("Expected four token counts and four prices");
-    }
-    pricedRuns += integer(runs, 1);
-    for (const [i, amount] of tokens.entries()) {
-      const rate = rates[i];
-      if (!Number.isFinite(rate) || rate < 0) throw Error("Invalid API price");
-      total += integer(amount, 0, Number.MAX_SAFE_INTEGER) * rate;
-    }
-  }
-  return { pricedRuns, apiMicros: pricedRuns ? Math.round(total) : null };
-}
-
 function parseDaily(value: unknown, usage: Usage[], completedRuns: number): Day[] {
   if (!Array.isArray(value) || value.length !== 7) throw Error("Expected seven daily totals");
   const days = value.map(raw => {
@@ -110,7 +89,7 @@ function parseDaily(value: unknown, usage: Usage[], completedRuns: number): Day[
   return days;
 }
 
-export function parseWeeks(input: unknown, format: "public" | "normalized" = "public"): Week[] {
+export function parseWeeks(input: unknown): Week[] {
   const { version, weeks } = fields(input, ["version", "weeks"]);
   if (version !== agentReportVersion || !Array.isArray(weeks) || weeks.length < 1 || weeks.length > 12) {
     throw Error(`Expected version ${agentReportVersion} and 1–12 weeks`);
@@ -126,17 +105,13 @@ export function parseWeeks(input: unknown, format: "public" | "normalized" = "pu
 
     const usage: Week["models"] = {};
     for (const [key, value] of Object.entries(fields(row.models, models))) {
-      const normalized = format === "normalized";
-      const item = fields(value, normalized
-        ? ["seconds", "runs", "pricing"]
-        : ["seconds", "runs", "pricedRuns", "apiMicros"]);
+      const item = fields(value, ["seconds", "runs", "pricedRuns", "apiMicros"]);
       const runs = integer(item.runs, 1);
-      const price = normalized ? estimate(item.pricing) : item;
-      const pricedRuns = integer(price.pricedRuns, 0, runs);
-      if ((price.apiMicros === null) !== (pricedRuns === 0)) throw Error("Inconsistent pricing coverage");
+      const pricedRuns = integer(item.pricedRuns, 0, runs);
+      if ((item.apiMicros === null) !== (pricedRuns === 0)) throw Error("Inconsistent pricing coverage");
       usage[model(key)] = {
         seconds: integer(item.seconds, 1), runs, pricedRuns,
-        apiMicros: price.apiMicros === null ? null : integer(price.apiMicros, 0, 1e12),
+        apiMicros: item.apiMicros === null ? null : integer(item.apiMicros, 0, 1e12),
       };
     }
 
