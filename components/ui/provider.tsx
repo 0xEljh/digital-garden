@@ -1,5 +1,3 @@
-"use client";
-
 import {
   ChakraProvider,
   createSystem,
@@ -70,8 +68,7 @@ const customConfig = defineConfig({
     },
     semanticTokens: {
       colors: {
-        // Expedition-console palette. Values are judged in situ via data-theme;
-        // do not use _dark here, because DarkMode is a nearer ancestor.
+        // Expedition-console palette. Values are judged in situ via data-theme.
         accent: {
           DEFAULT: themed("#7E9CD8", "#3AA99F", "#B4AF9A", "#FF9D00"),
           emphasized: themed("#7FB4CA", "#5ABDAC", "#CCC8B1", "#FFB347"),
