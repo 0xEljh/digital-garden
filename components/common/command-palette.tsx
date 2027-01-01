@@ -494,6 +494,16 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
     setOpen(nextOpen);
   }, []);
 
+  // Standalone Learning pages hand search back to the site.
+  useEffect(() => {
+    if (location.hash !== "#search") return;
+    const frame = requestAnimationFrame(() => {
+      history.replaceState(history.state, "", location.pathname + location.search);
+      summon("nav", "");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [summon]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {

@@ -1,6 +1,5 @@
 import { score } from "./score";
 import type { SearchRecord } from "./types";
-import { LEARNING_ENABLED } from "@/lib/site";
 import {
   DISPLAY_THEMES,
   isDisplayTheme,
@@ -102,9 +101,7 @@ export const COMMANDS: Command[] = [
   }),
   cmd("home", "back to spawn", "navigate", (ctx) => ctx.navigate("/")),
   cmd("posts", "the log", "navigate", (ctx) => ctx.navigate("/posts")),
-  ...(LEARNING_ENABLED
-    ? [cmd("learning", "illustrated explanations", "navigate", (ctx) => ctx.navigate("/learning"))]
-    : []),
+  cmd("learning", "illustrated explanations", "navigate", (ctx) => ctx.navigate("/learning")),
   cmd("chart", "star chart", "navigate", (ctx) => ctx.navigate("/posts?view=chart")),
   cmd(
     "theme",

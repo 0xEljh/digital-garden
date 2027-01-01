@@ -1,0 +1,72 @@
+.garden-nav {
+  --nav-muted: var(--chakra-colors-fg-muted, #a1a1aa);
+  --nav-bright: var(--chakra-colors-accent-emphasized, var(--bright));
+  --nav-edge: var(--chakra-colors-edge-muted, var(--edge));
+  position: sticky;
+  top: 0;
+  z-index: var(--chakra-z-index-docked, 10);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  background-image: radial-gradient(transparent 1px, var(--nav-edge) 1px);
+  background-size: 4px 4px;
+  backdrop-filter: blur(3px);
+  mask: linear-gradient(black calc(100% - 1.25rem), transparent);
+  border-radius: .375rem;
+  color: var(--nav-muted);
+  font: 500 1rem/1.5 var(--chakra-fonts-heading, var(--heading));
+}
+.garden-nav :where(button) {
+  cursor: pointer;
+  color: inherit;
+  border-radius: .25rem;
+}
+.garden-search {
+  padding: .25rem .625rem;
+  border: 1px solid var(--chakra-colors-edge-default, var(--rule));
+  font: 36 .75rem/1 var(--chakra-fonts-mono, var(--mono));
+  white-space: nowrap;
+}
+.garden-menu { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; }
+@media print { .garden-nav { display: none; } }
+.garden-search span, #garden-links > span, #garden-links { display: none; }
+.garden-menu[aria-expanded="true"] + #garden-links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  gap: 1.5rem;
+  padding-block: .5rem .75rem;
+}
+#garden-links a { color: inherit; font: inherit; text-decoration: none; }
+#garden-links a:hover, .garden-nav button:hover { color: var(--nav-bright); }
+@media (scripting: none) {
+  .garden-nav button { display: none; }
+  #garden-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; width: 100%; }
+}
+@media (min-width: 48rem) {
+  .garden-nav { top: 1rem; width: fit-content; margin-inline: auto; gap: 2rem; }
+  .garden-menu { display: none; }
+  .garden-search {
+    order: 1;
+    background: var(--chakra-colors-accent-surface, var(--nav-surface));
+    border-color: var(--chakra-colors-accent-border, var(--nav-border));
+    color: var(--nav-bright);
+  }
+  .garden-search span, #garden-links > span { display: inline; }
+  #garden-links > span { color: var(--chakra-colors-text-meta, var(--muted)); }
+  #garden-links, .garden-menu[aria-expanded="true"] + #garden-links {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    padding: 0;
+    gap: 1.25rem;
+  }
+  @media (min-width: 62rem) {
+    #garden-links, .garden-menu[aria-expanded="true"] + #garden-links { gap: 2rem; }
+  }
+}

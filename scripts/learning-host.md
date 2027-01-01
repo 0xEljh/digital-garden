@@ -23,7 +23,7 @@ scratch=$(mktemp -d)
 dir=$scratch/garden-learning-$rev
 mkdir "$scratch/src"
 git archive "$rev" package.json bun.lock tsconfig.json lib/learning \
-	lib/display-theme.ts public/fonts examples/learning 'scripts/garden-*.ts' \
+	lib/navigation lib/display-theme.ts public/fonts examples/learning 'scripts/garden-*.ts' \
 	| tar -x -C "$scratch/src"
 (
 	cd "$scratch/src"
@@ -103,11 +103,9 @@ Use `garden-cat` or `bun --no-install scripts/garden-cat.ts` from the checkout.
 `--publish` targets the public log. If the reply is lost, repeat the same
 request. If verification fails, inspect both URLs before changing anything.
 
-Keep discovery off for an empty log. After the first approved entry, check
-the revision on its page and index link. To enable discovery, build the site
-with `NEXT_PUBLIC_LEARNING_LOG=1 bun run build` and deploy that build.
-Verify the navbar, search, and `/learning` command. Omit the flag and rebuild
-to hide discovery. A service restart alone cannot change it.
+Deploy the site with `bun run build` after the static log is online.
+Verify the navbar, search, and `/learning` command. After the first entry,
+check the revision on its page and index link.
 
 ## Withdraw an entry
 

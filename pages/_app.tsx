@@ -1,4 +1,5 @@
 import type { AppProps } from "next/app";
+import "@/lib/navigation/bar.css";
 import Fonts from "@/styles/fonts";
 import HeadMeta from "@/components/common/head-meta";
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react";

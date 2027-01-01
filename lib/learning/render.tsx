@@ -51,6 +51,7 @@ export async function createRenderer() {
       font("Tickerbit", "400", source("../../public/fonts/Tickerbit-regular.woff2")),
       font("Aeion Mono", "1 100", source("../../public/fonts/AeionMono-VariableVF.woff2")),
       readFile(source("reader/reader.css"), "utf8"),
+      readFile(source("../navigation/bar.css"), "utf8"),
     ]),
     Promise.all(["react", "react-dom", "scheduler", "@fontsource/ibm-plex-serif"].map(license)),
   ]);

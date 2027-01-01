@@ -8,7 +8,7 @@ import tempfile
 
 
 FILES = (
-    "lib/learning", "lib/display-theme.ts", "scripts/garden-publish.ts",
+    "lib/learning", "lib/navigation", "lib/display-theme.ts", "scripts/garden-publish.ts",
     "package.json", "bun.lock", "tsconfig.json", "public/fonts",
 )
 

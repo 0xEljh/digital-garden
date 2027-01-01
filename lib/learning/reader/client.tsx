@@ -3,6 +3,15 @@ import { Reader, type Page } from "./page";
 
 const page: Page = JSON.parse(document.getElementById("learning-data")!.textContent!);
 
+if (location.protocol !== "file:") {
+  window.addEventListener("keydown", event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      location.assign("/#search");
+    }
+  });
+}
+
 // Fragments pass the filter between documents without sending it to the server.
 // Move it to this history entry so reload keeps it and copying the URL doesn't.
 const filter = new URLSearchParams(location.hash.slice(1)).get("filter");

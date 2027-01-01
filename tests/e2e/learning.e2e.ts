@@ -35,10 +35,23 @@ test("file preview keeps the manuscript and controls without site destinations",
   await page.goto(pathToFileURL(join(root, "preview.html")).href);
   await expect(page.getByRole("link")).toHaveText(["Skip to content", "the notes"]);
   await expect(page.getByRole("link", { name: "the notes" })).toHaveAttribute("href", "https://example.org/notes");
-  await page.getByLabel("Change theme").selectOption("flexoki");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "flexoki");
+  await expect(page.getByRole("combobox")).toHaveCount(0);
   await page.getByRole("slider").press("ArrowLeft");
   await expect(page.locator("figcaption")).toContainText("2 Hz");
+});
+
+test("the site menu reaches Learning and returns to site search", async ({ page, isMobile }) => {
+  await page.goto("/posts");
+  const nav = page.getByRole("navigation", { name: "Main", exact: true });
+  for (const path of ["/posts", "/learning"]) {
+    await expect(page).toHaveURL(path);
+    if (isMobile) await nav.getByRole("button", { name: "Open Menu" }).click();
+    await expect(nav.getByRole("link")).toHaveText(["home", "portfolio", "log", "learning", "stats"]);
+    if (path === "/posts") await nav.getByRole("link", { name: "learning" }).click();
+  }
+  await expect(page.getByLabel("Change theme")).toHaveCount(0);
+  await nav.getByRole("button", { name: /search/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
 });
 
 test("a filter survives both return links and browser Back, but not a fresh visit", async ({ page, context, isMobile }) => {
