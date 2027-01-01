@@ -1,5 +1,6 @@
 import {
   Box,
+  ClientOnly,
   Container,
   HStack,
   Link as ChakraLink,
@@ -14,7 +15,6 @@ import { useTheme } from "next-themes";
 
 export function Footer() {
   const { theme } = useTheme();
-  const display = theme ?? DEFAULT_DISPLAY_THEME;
 
   return (
     <Box
@@ -63,9 +63,9 @@ export function Footer() {
             fontFamily="mono"
             fontSize="xs"
           >
-            <Text suppressHydrationWarning>
+            <Text>
               last updated {status.lastUpdatedLabel} · {status.postCount} entries ·{" "}
-              {status.projectCount} projects · display: {display}
+              {status.projectCount} projects · display: <ClientOnly fallback={DEFAULT_DISPLAY_THEME}>{theme}</ClientOnly>
             </Text>
             <ChakraLink
               href="/rss.xml"

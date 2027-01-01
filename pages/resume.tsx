@@ -96,18 +96,18 @@ const ResumePage: NextPageWithLayout = () => {
 
         {/* Experience */}
         <ResumeSection title="Experience">
-          <ExperienceEntry
+          <Entry
             title="Chief Technology Officer"
-            company="Eigenform AI"
+            subtitle="Eigenform AI"
             date="2026-Present"
             bullets={[
               "Research and infra development for AI self training.",
               "Building tools for applied AI in geology and scientific discovery."
             ]}
           />
-          <ExperienceEntry
+          <Entry
             title="Technical Cofounder"
-            company="IBVC Inc. (Legal/Real Estate Tech)"
+            subtitle="IBVC Inc. (Legal/Real Estate Tech)"
             date="2025"
             bullets={[
               "Designed and deployed a Prefect-based ETL pipeline consolidating 50+ legal/real estate data sources into a unified data lake; processed 3k records/day with idempotent and checkpointed runs, growing qualified leads by 10x YoY.",
@@ -116,25 +116,25 @@ const ResumePage: NextPageWithLayout = () => {
               "Built a context-aware query-variant generator and results filter for skip-tracing. Improved contact hit-rate by 20x while capping cost to <$1/lead",
             ]}
           />
-          <ExperienceEntry
+          <Entry
             title="Early Software Engineer"
-            company="Pacts (Crypto x Anti-Sybil)"
+            subtitle="Pacts (Crypto x Anti-Sybil)"
             date="2024"
             bullets={[
               "Owned app/frontend design and implementation; built on-chain analytics tooling for the airdrop platform"
             ]}
           />
-          <ExperienceEntry
+          <Entry
             title="Technical Cofounder"
-            company="MarinaChain (Crypto x Maritime Sustainability)"
+            subtitle="MarinaChain (Crypto x Maritime Sustainability)"
             date="2022"
             bullets={[
               "Processed 1.3TB of raw telemetry data via Dusk to engineer features for a physics-informed maritime CO2 emissions model. Combined geospatial data with parsed vessel engineering specs to achieve explainable estimates",
             ]}
           />
-          <ExperienceEntry
+          <Entry
             title="Machine Learning Engineer"
-            company="MindPointEye (Founded by inventor of ELMs)"
+            subtitle="MindPointEye (Founded by inventor of ELMs)"
             date="2021"
             bullets={[
               "Improved YOLOX-tiny model mAP from 0.60 to 0.85 through data augmentation (SimCLR), LR scheduling, implementing a HPO pipeline, and optimizer implementation tweaks",
@@ -146,7 +146,7 @@ const ResumePage: NextPageWithLayout = () => {
 
         {/* Projects */}
         <ResumeSection title="Projects">
-          <ProjectEntry
+          <Entry
             title="Unsloth Challenge"
             date="2025"
             subtitle="MLPerf Puzzles"
@@ -157,7 +157,7 @@ const ResumePage: NextPageWithLayout = () => {
               "Implemented a memory-efficient backprop (inspired by cut-cross-entropy) that is compatible with GRPO"
             ]}
           />
-          <ProjectEntry
+          <Entry
             title="vamptutor.com"
             subtitle="Magic: The Gathering vector-based card search"
             date="2025"
@@ -169,21 +169,21 @@ const ResumePage: NextPageWithLayout = () => {
             ]}
           />
 
-          <ProjectEntry
+          <Entry
             title="Dreambooth Optimization"
             date="2023"
             bullets={[
               "Reduced peak VRAM by 50% for Stable Diffusion fine-tuning through quantization and attention chunking. Turned client profitable by fitting training on 3080 instances from 3090s"
             ]}
           />
-          <ProjectEntry
+          <Entry
             title="ETH Tokyo 2023"
             subtitle="Winner: Best Data Dashboard (3K USD)"
             bullets={[
               "Doubled down on analysis over visuals: shipped a functional Jupyter Notebook with aggregated analytics for 1inch Fusion resolver on-chain activity, execution profits, and gas spend"
             ]}
           />
-          <ProjectEntry
+          <Entry
             title="Liquid Crypto Index Fund"
             subtitle="Empire Group (HK fund)"
             date="2023"
@@ -191,21 +191,14 @@ const ResumePage: NextPageWithLayout = () => {
               "Curated a dataset of 2,000+ tokens from 2013–2023 across venues; developed backtests for systematic index fund strategies with modelled and simulated execution conditions (slippage, liquidity, etc.)"
             ]}
           />
-          <Box mb="0.12in">
-            <Text fontWeight="600" fontSize="11pt">Open Source</Text>
-            <Box
-              as="ul"
-              pl="0.15in"
-              mt="0.03in"
-              fontSize="10.5pt"
-              listStyleType="disc"
-              listStylePosition="outside"
-            >
-              <Box as="li" mb="0.02in">Contributed bug fixes to PyTorch Lightning and bt (backtrader)</Box>
-              <Box as="li" mb="0.02in">Classic SGD: Reverted PyTorch SGD to original Sutskever formula for separable LR/momentum behavior</Box>
-              <Box as="li" mb="0.02in">Dotfiles: collection of configs and scripts for AI-tools (OpenCode, Claude Code), NixOS, productivity tracking, etc.</Box>
-            </Box>
-          </Box>
+          <Entry
+            title="Open Source"
+            bullets={[
+              "Contributed bug fixes to PyTorch Lightning and bt (backtrader)",
+              "Classic SGD: Reverted PyTorch SGD to original Sutskever formula for separable LR/momentum behavior",
+              "Dotfiles: collection of configs and scripts for AI-tools (OpenCode, Claude Code), NixOS, productivity tracking, etc.",
+            ]}
+          />
         </ResumeSection>
 
         {/* Education */}
@@ -341,43 +334,7 @@ function SkillRow({ label, skills }: { label: string; skills: string }) {
   );
 }
 
-function ExperienceEntry({
-  title,
-  company,
-  date,
-  bullets,
-}: {
-  title: string;
-  company: string;
-  date: string;
-  bullets: string[];
-}) {
-  return (
-    <Box mb="0.12in">
-      <Flex justify="space-between" align="baseline" mb="0.03in">
-        <Box>
-          <Text as="span" fontWeight="600" fontSize="11pt">{title}</Text>
-          <Text as="span" fontStyle="italic" color="gray.700"> — {company}</Text>
-        </Box>
-        <Text fontSize="10pt" color="gray.600" whiteSpace="nowrap">{date}</Text>
-      </Flex>
-      <Box
-        as="ul"
-        pl="0.15in"
-        mt="0.03in"
-        fontSize="10.5pt"
-        listStyleType="disc"
-        listStylePosition="outside"
-      >
-        {bullets.map((bullet, i) => (
-          <Box as="li" key={i} mb="0.02in">{bullet}</Box>
-        ))}
-      </Box>
-    </Box>
-  );
-}
-
-function ProjectEntry({
+function Entry({
   title,
   subtitle,
   date,

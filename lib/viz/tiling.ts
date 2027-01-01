@@ -1,4 +1,4 @@
-import { validateLineRanges, type LineRange } from "./code-lines";
+import type { LineRange } from "./code-lines";
 
 export const CCE_KERNEL_PHASES = [
   "partial-lse",
@@ -18,7 +18,7 @@ export interface TiledMatmulFrame {
   codeLines: readonly LineRange[];
 }
 
-export const CCE_PARTIAL_LSE_VALUES = [2.7, 3.1, 2.4] as const;
+const CCE_PARTIAL_LSE_VALUES = [2.7, 3.1, 2.4] as const;
 
 const PHASE_CODE_LINES: Record<KernelPhase, readonly LineRange[]> = {
   "partial-lse": [{ from: 1, to: 3 }],
@@ -27,7 +27,7 @@ const PHASE_CODE_LINES: Record<KernelPhase, readonly LineRange[]> = {
   "release-lock": [{ from: 15, to: 16 }],
 };
 
-export function logaddexp(left: number, right: number): number {
+function logaddexp(left: number, right: number): number {
   if (left === Number.NEGATIVE_INFINITY) return right;
   if (right === Number.NEGATIVE_INFINITY) return left;
 
@@ -55,7 +55,7 @@ function phaseCaption(
   }
 }
 
-export function buildTiledMatmulFrames(
+function buildTiledMatmulFrames(
   partialLses: readonly number[],
 ): TiledMatmulFrame[] {
   const frames: TiledMatmulFrame[] = [];
@@ -83,15 +83,6 @@ export function buildTiledMatmulFrames(
   });
 
   return frames;
-}
-
-export function validateFrameCodeRanges(
-  frames: readonly TiledMatmulFrame[],
-  lineCount: number,
-): void {
-  for (const frame of frames) {
-    validateLineRanges(frame.codeLines, lineCount);
-  }
 }
 
 export function advanceFrameIndex(index: number, frameCount: number): number {
