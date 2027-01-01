@@ -7,7 +7,6 @@ export { ElasticSlider } from "./elastic-slider";
 export { PaperPreview } from "./paper-preview";
 export { GithubPreview } from "./github-preview";
 export { VariableEquation } from "./variable-equation";
-export { LayerDiagram, Layer, LayerRow } from "./layer-diagram";
 export { VarTooltip } from "./var-tooltip";
 export { InlineLatex } from "./latex";
 export { MemoryComparison } from "./memory-comparison";
