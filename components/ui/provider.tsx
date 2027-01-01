@@ -53,11 +53,10 @@ const customConfig = defineConfig({
   theme: {
     tokens: {
       // Single source of truth for the brand fonts. Components reference these
-      // tokens (fontFamily="heading" | "display" | "mono"); swap a face here once.
+      // tokens (fontFamily="heading" | "mono"); swap a face here once.
       fonts: {
         body: { value: "var(--font-body)" },
         heading: { value: "'Tickerbit', monospace" },
-        display: { value: "'Topoline', sans-serif" },
         mono: { value: "'Aeion Mono', monospace" },
       },
       radii: {

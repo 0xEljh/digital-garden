@@ -11,7 +11,6 @@ const HIGHLIGHT_DEFAULTS = {
   chromaThreshold: 40,
   dilationBrightness: 220,
   dilationIterations: 2,
-  maskThreshold: 128,
   minCoverage: 0.02,
   maxCoverage: 0.7,
 };
@@ -315,61 +314,29 @@ export const normalizeHighlightColor = (cells, mask) => {
 export const buildHighlightFromCells = ({
   rows,
   cells,
-  config = {},
-  mode = "auto",
-  mask,
-  iconName = "icon",
+  config,
+  iconName,
   warn = console.warn,
 }) => {
-  const highlightMask = mode === "auto"
-    ? createAutoHighlightMask(rows, cells, config)
-    : mask;
-
-  if (!highlightMask) {
-    throw new Error(`Missing highlight mask for ${iconName}`);
-  }
-
+  const highlightMask = createAutoHighlightMask(rows, cells, config);
   const { nonSpaceCells, highlightedCells } = getHighlightCounts(rows, highlightMask);
   const coverage = nonSpaceCells === 0 ? 0 : highlightedCells / nonSpaceCells;
   const minCoverage = config.minCoverage ?? HIGHLIGHT_DEFAULTS.minCoverage;
   const maxCoverage = config.maxCoverage ?? HIGHLIGHT_DEFAULTS.maxCoverage;
-  const stats = {
-    mode,
-    coverage,
-    highlightedCells,
-    nonSpaceCells,
-    color: null,
-  };
-
-  if (mode === "auto" && (coverage < minCoverage || coverage > maxCoverage)) {
+  if (coverage < minCoverage || coverage > maxCoverage) {
     warn(
-      `[ascii] skipped highlight for ${iconName}: auto coverage ${(coverage * 100).toFixed(1)}% outside ${(
+      `[ascii] skipped highlight for ${iconName}: coverage ${(coverage * 100).toFixed(1)}% outside ${(
         minCoverage * 100
       ).toFixed(1)}%-${(maxCoverage * 100).toFixed(1)}%`
     );
 
-    return { highlight: null, skipped: true, stats };
+    return null;
   }
-
-  if (mode === "mask" && (coverage < minCoverage || coverage > maxCoverage)) {
-    warn(
-      `[ascii] explicit mask for ${iconName} has coverage ${(coverage * 100).toFixed(1)}% outside ${(
-        minCoverage * 100
-      ).toFixed(1)}%-${(maxCoverage * 100).toFixed(1)}%`
-    );
-  }
-
-  const color = config.color ?? normalizeHighlightColor(cells, highlightMask);
-  stats.color = color;
 
   return {
-    highlight: {
-      color,
-      coverage: Number(coverage.toFixed(4)),
-      segments: encodeHighlightSegments(highlightMask),
-    },
-    skipped: false,
-    stats,
+    color: normalizeHighlightColor(cells, highlightMask),
+    coverage: Number(coverage.toFixed(4)),
+    segments: encodeHighlightSegments(highlightMask),
   };
 };
 
@@ -379,35 +346,6 @@ const normalizeHighlightConfig = (highlight) => {
   if (typeof highlight === "object" && !Array.isArray(highlight)) return highlight;
 
   throw new Error(`Invalid highlight config: ${JSON.stringify(highlight)}`);
-};
-
-const sampleMaskImage = async ({ inputPath, width, height, threshold }) => {
-  const sharp = await loadSharp();
-  const { data, info } = await sharp(inputPath)
-    .ensureAlpha()
-    .resize(width, height, { fit: "fill" })
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-
-  const mask = new Array(info.height);
-
-  for (let y = 0; y < info.height; y++) {
-    const row = new Array(info.width);
-    const rowOffset = y * info.width * info.channels;
-
-    for (let x = 0; x < info.width; x++) {
-      const offset = rowOffset + x * info.channels;
-      const r = data[offset];
-      const g = data[offset + 1];
-      const b = data[offset + 2];
-      const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
-      row[x] = brightness >= threshold;
-    }
-
-    mask[y] = row;
-  }
-
-  return mask;
 };
 
 const main = async () => {
@@ -420,7 +358,6 @@ const main = async () => {
 
   const { ascii: hero } = await imageToAsciiData({ inputPath: heroInput, width: 300 });
   const assets = { hero, portfolioIcons: {} };
-  const highlightStats = [];
 
   for (const [iconName, config] of Object.entries(iconConfigs)) {
     const widthDivisor = config.widthDivisor || 1;
@@ -431,57 +368,18 @@ const main = async () => {
     console.log(`[ascii] generating ${iconName} width=${effectiveWidth}`);
 
     const asciiData = await imageToAsciiData({ inputPath, width: effectiveWidth });
-
-    const iconAsset = {
+    const highlightConfig = normalizeHighlightConfig(config.highlight);
+    const highlight = highlightConfig && buildHighlightFromCells({
+      rows: asciiData.rows,
+      cells: asciiData.cells,
+      config: highlightConfig,
+      iconName,
+    });
+    assets.portfolioIcons[iconName] = {
       ascii: asciiData.ascii,
       effectiveWidth,
+      ...(highlight && { highlight }),
     };
-
-    const highlightConfig = normalizeHighlightConfig(config.highlight);
-    if (highlightConfig) {
-      const mode = highlightConfig.maskPath ? "mask" : "auto";
-      const highlightMask = mode === "mask"
-        ? await sampleMaskImage({
-          inputPath: getPublicAssetPath(repoRoot, highlightConfig.maskPath),
-          width: asciiData.width,
-          height: asciiData.height,
-          threshold: highlightConfig.maskThreshold ?? HIGHLIGHT_DEFAULTS.maskThreshold,
-        })
-        : undefined;
-      const highlightResult = buildHighlightFromCells({
-        rows: asciiData.rows,
-        cells: asciiData.cells,
-        config: highlightConfig,
-        mode,
-        mask: highlightMask,
-        iconName,
-      });
-
-      highlightStats.push({
-        iconName,
-        ...highlightResult.stats,
-        emitted: Boolean(highlightResult.highlight),
-      });
-
-      if (highlightResult.highlight) {
-        iconAsset.highlight = highlightResult.highlight;
-      }
-    }
-
-    assets.portfolioIcons[iconName] = iconAsset;
-  }
-
-  if (highlightStats.length > 0) {
-    console.log("[ascii] highlight summary");
-    for (const stat of highlightStats) {
-      const color = stat.color ?? "none";
-      const status = stat.emitted ? "emitted" : "skipped";
-      console.log(
-        `[ascii] highlight ${stat.iconName} mode=${stat.mode} coverage=${(stat.coverage * 100).toFixed(
-          1
-        )}% cells=${stat.highlightedCells}/${stat.nonSpaceCells} color=${color} ${status}`
-      );
-    }
   }
 
   await fs.mkdir(outDir, { recursive: true });

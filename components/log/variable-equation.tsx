@@ -90,7 +90,7 @@ export function VariableEquation({
           {variables.map((v) => (
             <ElasticSlider
               key={v.key}
-              defaultValue={v.defaultValue}
+              value={values[v.key]}
               min={v.min}
               max={v.max}
               step={v.step ?? 0.1}

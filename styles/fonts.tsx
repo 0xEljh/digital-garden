@@ -30,14 +30,6 @@ const Fonts = () => (
         font-weight: 400;
         src: url('/fonts/Tickerbit-regular.woff2') format('woff2');
       }
-
-      @font-face {
-        font-family: 'Topoline';
-        font-style: normal;
-        font-display: swap;
-        src: url('/fonts/Topoline-VariableVF.woff2') format('woff2');
-        font-weight: 1 100;
-      }
     `}
   />
 );

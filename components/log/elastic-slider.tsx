@@ -18,37 +18,27 @@ function decay(value: number, max: number): number {
   return sigmoid * max;
 }
 
-export interface ElasticSliderProps {
-  value?: number;
-  defaultValue?: number;
-  min?: number;
-  max?: number;
-  step?: number;
-  onValueChange?: (v: number) => void;
-  formatValue?: (v: number) => string;
-  leftIcon?: React.ReactNode;
-  rightIcon?: React.ReactNode;
-  label?: string;
-  width?: string | number;
+interface ElasticSliderProps {
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onValueChange: (v: number) => void;
+  formatValue: (v: number) => string;
+  label: string;
+  width: string;
 }
 
 export function ElasticSlider({
-  value: controlledValue,
-  defaultValue = 50,
-  min = 0,
-  max = 100,
-  step = 1,
+  value,
+  min,
+  max,
+  step,
   onValueChange,
   formatValue,
-  leftIcon = <Text color="text.muted" fontSize="sm" fontWeight="bold" userSelect="none">−</Text>,
-  rightIcon = <Text color="text.muted" fontSize="sm" fontWeight="bold" userSelect="none">+</Text>,
   label,
-  width = "12rem",
+  width,
 }: ElasticSliderProps) {
-  const isControlled = controlledValue !== undefined;
-  const [internalValue, setInternalValue] = useState(defaultValue);
-  const currentValue = isControlled ? controlledValue : internalValue;
-
   const sliderRef = useRef<HTMLDivElement>(null);
   const [region, setRegion] = useState<"left" | "middle" | "right">("middle");
   const [focused, setFocused] = useState(false);
@@ -58,19 +48,10 @@ export function ElasticSlider({
   const scale = useMotionValue(1);
 
   useEffect(() => {
-    if (!isControlled) setInternalValue(defaultValue);
-  }, [defaultValue, isControlled]);
-
-  useEffect(() => {
     if (!prefersReducedMotion) return;
     scale.jump(1);
     overflow.jump(0);
   }, [overflow, prefersReducedMotion, scale]);
-
-  const setValue = (v: number) => {
-    if (!isControlled) setInternalValue(v);
-    onValueChange?.(v);
-  };
 
   useMotionValueEvent(clientX, "change", (latest) => {
     if (prefersReducedMotion) {
@@ -99,14 +80,9 @@ export function ElasticSlider({
   const handlePointerMove = (e: React.PointerEvent) => {
     if (e.buttons > 0 && sliderRef.current) {
       const { left, width: trackWidth } = sliderRef.current.getBoundingClientRect();
-      let newValue = min + ((e.clientX - left) / trackWidth) * (max - min);
-
-      if (step > 0) {
-        newValue = Math.round(newValue / step) * step;
-      }
-
-      newValue = Math.min(Math.max(newValue, min), max);
-      setValue(newValue);
+      const raw = min + ((e.clientX - left) / trackWidth) * (max - min);
+      const stepped = Math.round(raw / step) * step;
+      onValueChange(Math.min(Math.max(stepped, min), max));
       if (!prefersReducedMotion) clientX.jump(e.clientX);
     }
   };
@@ -121,23 +97,9 @@ export function ElasticSlider({
     else animate(overflow, 0, { type: "spring", bounce: 0.5 });
   };
 
-  const getRangePercentage = () => {
-    const totalRange = max - min;
-    if (totalRange === 0) return 0;
-    return ((currentValue - min) / totalRange) * 100;
-  };
-
-  const displayValue = formatValue
-    ? formatValue(currentValue)
-    : String(Math.round(currentValue * 100) / 100);
-
   return (
     <Flex direction="column" align="center" gap={2} w={width}>
-      {label && (
-        <Text fontSize="xs" color="text.meta" fontFamily="mono">
-          {label}
-        </Text>
-      )}
+      <Text fontSize="xs" color="text.meta" fontFamily="mono">{label}</Text>
       <m.div
         onHoverStart={() => {
           if (!prefersReducedMotion) animate(scale, 1.2);
@@ -177,7 +139,7 @@ export function ElasticSlider({
             flexShrink: 0,
           }}
         >
-          {leftIcon}
+          <Text color="text.muted" fontSize="sm" fontWeight="bold" userSelect="none">−</Text>
         </m.div>
 
         <div
@@ -241,7 +203,7 @@ export function ElasticSlider({
                 h="full"
                 bg="accent.muted"
                 rounded="full"
-                style={{ width: `${getRangePercentage()}%` }}
+                style={{ width: `${((value - min) / (max - min)) * 100}%` }}
               />
             </Box>
           </m.div>
@@ -259,12 +221,12 @@ export function ElasticSlider({
             flexShrink: 0,
           }}
         >
-          {rightIcon}
+          <Text color="text.muted" fontSize="sm" fontWeight="bold" userSelect="none">+</Text>
         </m.div>
       </m.div>
 
       <Text fontSize="xs" color="text.muted" fontFamily="mono">
-        {displayValue}
+        {formatValue(value)}
       </Text>
 
       {/* Hidden range input for keyboard/a11y */}
@@ -273,11 +235,11 @@ export function ElasticSlider({
         min={min}
         max={max}
         step={step}
-        value={currentValue}
-        onChange={(e) => setValue(Number(e.target.value))}
+        value={value}
+        onChange={(e) => onValueChange(Number(e.target.value))}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        aria-label={label || "Slider"}
+        aria-label={label}
         style={{
           position: "absolute",
           width: "1px",
