@@ -17,8 +17,6 @@ function combinedScore(query: string, record: SearchRecord): number {
  * (index) order — the palette's resting list. Otherwise: score each record, drop non-matches
  * (score < 0), sort by descending score, and return the top `limit`. A title match outranks a
  * body-only match for the same query.
- *
- * Phase 1 = search mode only. The `/` command grammar (parseInput + registry) lands in Phase 2.
  */
 export function search(
   records: SearchRecord[],

@@ -2,13 +2,9 @@ import { HStack, Stack, Text } from "@chakra-ui/react";
 import { GetStaticPaths, GetStaticProps } from "next";
 import { useRouter } from "next/router";
 import { MDXRemote } from "next-mdx-remote";
-import { loadPosts } from "@/lib/utils/posts";
+import { loadPost, loadPostsMetadata } from "@/lib/utils/posts";
 import type { Post } from "@/types/posts";
-import {
-  deriveRelated,
-  type RelatedCandidate,
-  type RelatedReason,
-} from "@/lib/content/related";
+import { deriveRelated, type RelatedPick } from "@/lib/content/related";
 import { StyledProse, mdxComponents } from "@/components/common/styled-prose";
 import { SocialBar } from "@/components/common/social-bar";
 import "katex/dist/katex.min.css";
@@ -23,79 +19,32 @@ import { PostHeader } from "@/components/log/post-header";
 import { EntryLink, ReaderOrigin } from "@/components/log/entry-link";
 import styles from "@/components/log/post-archive.module.css";
 
-interface RelatedRow {
-  slug: string;
-  title: string;
-  reason: RelatedReason;
-  sharedCategory: string | null;
-}
-
 interface PostPageProps {
   post: Post;
   entries: IndexEntry[];
-  related: RelatedRow[];
+  related: RelatedPick[];
   backlinks: { slug: string; title: string }[];
   headMeta?: HeadMetaProps;
 }
 
 /** The muted right-hand note on a Related/Nearby row — names the dominant signal. */
-function reasonLabel(r: {
-  reason: RelatedReason;
-  sharedCategory: string | null;
-}): string {
+function reasonLabel(r: RelatedPick): string {
   if (r.reason === "related") return "related";
   if (r.reason === "linked") return "links here";
   return r.sharedCategory ? `shared · ${r.sharedCategory}` : "shared";
 }
 
-export const getStaticPaths: GetStaticPaths = async () => {
-  const posts = await loadPosts();
-
-  // Only generate paths for valid post slugs
-  const paths = posts
-    .filter((post) => post.slug && post.slug.trim() !== "")
-    .map((post) => ({
-      params: { post: post.slug },
-    }));
-
-  return {
-    paths,
-    // 'blocking' handles potentially valid paths not generated at build time
-    fallback: "blocking",
-  };
-};
+export const getStaticPaths: GetStaticPaths = async () => ({
+  paths: (await loadPostsMetadata()).map(({ slug }) => ({ params: { post: slug } })),
+  fallback: false,
+});
 
 export const getStaticProps: GetStaticProps<PostPageProps> = async ({
   params,
 }) => {
-  const posts = await loadPosts();
-  const post = posts.find((p) => p.slug === params?.post);
-
-  if (!post) {
-    return { notFound: true };
-  }
-
-  // Graph-derived neighbors: outbound edges (manual relatedPosts + inline
-  // mentions) ∪ shared-category proximity, ranked (C6) — replaces the old
-  // manual-relatedPosts-only filter so the link graph actually drives discovery.
-  const candidates: RelatedCandidate[] = posts
-    .filter((p) => p.slug !== post.slug)
-    .map((p) => ({
-      slug: p.slug,
-      title: p.title,
-      categories: p.categories,
-      date: p.date,
-      stage: p.stage,
-    }));
-  const related: RelatedRow[] = deriveRelated(
-    { slug: post.slug, categories: post.categories, outgoing: post.outgoing },
-    candidates
-  ).map((p) => ({
-    slug: p.slug,
-    title: p.title,
-    reason: p.reason,
-    sharedCategory: p.sharedCategory ?? null,
-  }));
+  const posts = await loadPostsMetadata();
+  const post = await loadPost(String(params?.post));
+  const related = deriveRelated(post, posts);
 
   // Inbound: who links here (the "Linked from" list).
   const titleBySlug = new Map(posts.map((p) => [p.slug, p.title]));

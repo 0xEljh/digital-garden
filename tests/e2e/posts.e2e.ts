@@ -115,7 +115,7 @@ test("switching views preserves the keyboard return point of each archive visit"
   await page.getByRole("link", { name: "Observatory", exact: true }).press("Enter");
   const other = page.getByRole("group", { name: /^Star chart/ })
     .getByRole("link", { name: "Derivation: Cross-Entropy" });
-  await other.press("Enter");
+  await other.press(" ");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Derivation: Cross-Entropy");
   await page.goBack();
   await expect(other).toBeFocused();

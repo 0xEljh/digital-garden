@@ -1,5 +1,5 @@
 import { test, expect, describe } from "bun:test";
-import { selectFeedPosts, buildFeeds, buildSitemap } from "./feeds";
+import { buildFeeds, buildSitemap } from "./feeds";
 
 const site = {
   url: "https://0xeljh.com",
@@ -38,29 +38,13 @@ const posts = [
   },
 ];
 
-describe("selectFeedPosts", () => {
-  test("excludes sighted entries (unmapped territory is not broadcast)", () => {
-    expect(selectFeedPosts(posts).map((p) => p.slug)).toEqual([
-      "mapped",
-      "charted",
-    ]);
-  });
-});
-
-describe("buildFeeds", () => {
+test("RSS and Atom link charted and mapped posts absolutely and leave out sighted ones", () => {
   const { rss, atom } = buildFeeds(posts, site);
-  test("emits rss + atom document roots", () => {
-    expect(rss).toContain("<rss");
-    expect(atom).toContain("<feed");
-  });
-  test("includes charted and mapped posts with absolute URLs", () => {
-    expect(rss).toContain("https://0xeljh.com/posts/mapped");
-    expect(rss).toContain("Mapped Post");
-  });
-  test("excludes sighted entries from the rendered output", () => {
-    expect(rss).not.toContain("Sighted Post");
-    expect(rss).not.toContain("/posts/sighted");
-  });
+  for (const feed of [rss, atom]) {
+    expect(feed).toContain("https://0xeljh.com/posts/mapped");
+    expect(feed).toContain("Charted Post");
+    expect(feed).not.toContain("Sighted Post");
+  }
 });
 
 describe("buildSitemap", () => {

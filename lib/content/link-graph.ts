@@ -11,28 +11,9 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import { visit } from "unist-util-visit";
+import { classifyHref } from "../links/classify";
 
 const parser = unified().use(remarkParse).use(remarkGfm);
-
-/** Map a link URL to an internal post slug, or null if it isn't one. */
-function toInternalSlug(url: string, siteUrl: string): string | null {
-  let u = url.trim();
-  if (!u) return null;
-
-  if (/^https?:\/\//i.test(u)) {
-    try {
-      const parsed = new URL(u);
-      const siteHost = new URL(siteUrl).host;
-      if (parsed.host !== siteHost) return null; // external
-      u = parsed.pathname;
-    } catch {
-      return null;
-    }
-  }
-
-  const match = u.match(/^\/posts\/([^/#?]+)/);
-  return match ? match[1] : null;
-}
 
 export function extractInternalSlugs(
   mdx: string,
@@ -49,11 +30,12 @@ export function extractInternalSlugs(
     }
   });
 
-  const slugs = urls
-    .map((u) => toInternalSlug(u, opts.siteUrl))
-    .filter((s): s is string => s != null);
-
-  return Array.from(new Set(slugs));
+  const slugs = new Set<string>();
+  for (const url of urls) {
+    const link = classifyHref(url, opts.siteUrl);
+    if (link.kind === "post") slugs.add(link.slug);
+  }
+  return Array.from(slugs);
 }
 
 export type EdgeKind = "inline" | "related";

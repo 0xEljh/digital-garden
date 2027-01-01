@@ -114,7 +114,7 @@ function CommandPalette({ open, seed, onOpenChange, finalFocusEl }: PaletteProps
     () => ({
       navigate: (url) => {
         onOpenChange(false);
-        if (/^https?:|\.xml(\?|$)|^\/learning(?:\/|[?#]|$)/.test(url)) window.location.assign(url);
+        if (/^\/learning(?:[/?#]|$)/.test(url)) window.location.assign(url);
         else void router.push(url);
       },
       printLine: (line) => setOutput(line),
@@ -231,17 +231,14 @@ function CommandPalette({ open, seed, onOpenChange, finalFocusEl }: PaletteProps
       };
     }
     if (parsed.query.trim() === "") {
-      const recents = history
-        .map((h) =>
-          h.kind === "record"
-            ? RECORDS.find((r) => r.id === h.id)
-              ? recordRow(RECORDS.find((r) => r.id === h.id)!)
-              : null
-            : COMMANDS.find((c) => c.id === h.id)
-              ? commandRow(COMMANDS.find((c) => c.id === h.id)!)
-              : null,
-        )
-        .filter((r): r is Row => r !== null);
+      const recents = history.flatMap(({ kind, id }) => {
+        if (kind === "record") {
+          const record = RECORDS.find((r) => r.id === id);
+          return record ? recordRow(record) : [];
+        }
+        const command = COMMANDS.find((c) => c.id === id);
+        return command ? commandRow(command) : [];
+      });
       if (recents.length) return { rows: recents, label: "recent" };
       return { rows: RECORDS.slice(0, LIMIT).map(recordRow), label: "jump to" };
     }
@@ -462,9 +459,7 @@ function CommandPalette({ open, seed, onOpenChange, finalFocusEl }: PaletteProps
   );
 }
 
-const CommandPaletteContext = createContext<{
-  open: (via?: string, seed?: string) => void;
-} | null>(null);
+const CommandPaletteContext = createContext<((via: string) => void) | null>(null);
 
 export function useCommandPalette() {
   const ctx = useContext(CommandPaletteContext);
@@ -479,7 +474,7 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   const posthog = useAnalytics();
 
   const summon = useCallback(
-    (via: string, seedValue: string) => {
+    (via: string, seedValue = "") => {
       const activeElement = document.activeElement;
       returnFocusRef.current = activeElement instanceof HTMLElement ? activeElement : null;
       setSeed(seedValue);
@@ -490,16 +485,12 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
     [posthog],
   );
 
-  const handleOpenChange = useCallback((nextOpen: boolean) => {
-    setOpen(nextOpen);
-  }, []);
-
   // Standalone Learning pages hand search back to the site.
   useEffect(() => {
     if (location.hash !== "#search") return;
     const frame = requestAnimationFrame(() => {
       history.replaceState(history.state, "", location.pathname + location.search);
-      summon("nav", "");
+      summon("nav");
     });
     return () => cancelAnimationFrame(frame);
   }, [summon]);
@@ -509,7 +500,7 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (open) setOpen(false);
-        else summon("key", "");
+        else summon("key");
         return;
       }
       // "/" summons straight into command mode — but never while typing in a field.
@@ -522,18 +513,13 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, summon]);
 
-  const value = useMemo(
-    () => ({ open: (via = "api", seedValue = "") => summon(via, seedValue) }),
-    [summon],
-  );
-
   return (
-    <CommandPaletteContext.Provider value={value}>
+    <CommandPaletteContext.Provider value={summon}>
       {children}
       <CommandPalette
         open={open}
         seed={seed}
-        onOpenChange={handleOpenChange}
+        onOpenChange={setOpen}
         finalFocusEl={() => returnFocusRef.current}
       />
     </CommandPaletteContext.Provider>

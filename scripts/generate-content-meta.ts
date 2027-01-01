@@ -23,20 +23,17 @@ import matter from "gray-matter";
 
 import { SITE } from "../lib/site";
 import {
-  isCanonicalCategory,
   labelForCategory,
   slugifyCategory,
 } from "../lib/content/categories";
 import {
   coerceStage,
-  coerceConfidence,
   deriveExcerpt,
   type Stage,
-  type Confidence,
 } from "../lib/content/schema";
 import { resolveTended, type GitExec } from "../lib/content/git-dates";
 import { buildGraph } from "../lib/content/link-graph";
-import { buildFeeds, buildSitemap, type FeedPost } from "../lib/content/feeds";
+import { buildFeeds, buildSitemap } from "../lib/content/feeds";
 
 const execFileAsync = promisify(execFile);
 const ROOT = process.cwd();
@@ -53,14 +50,6 @@ const git: GitExec = async (args) => {
   return stdout;
 };
 
-async function gitHead(): Promise<string> {
-  try {
-    return (await git(["rev-parse", "HEAD"])).trim();
-  } catch {
-    return "unknown";
-  }
-}
-
 async function listMdx(dir: string): Promise<string[]> {
   const files = await fs.readdir(dir);
   return files.filter((f) => f.endsWith(".mdx")).sort();
@@ -73,7 +62,6 @@ interface ProcessedPost {
   excerpt: string;
   categories: string[];
   stage: Stage;
-  confidence?: Confidence;
   tended: string;
   relatedPosts: string[];
   content: string;
@@ -101,16 +89,11 @@ async function main(): Promise<void> {
     const { stage, warning: stageWarning } = coerceStage(data.stage);
     if (stageWarning) warnings.push(`${file}: ${stageWarning}`);
 
-    const { confidence, warning: confWarning } = coerceConfidence(
-      data.confidence
-    );
-    if (confWarning) warnings.push(`${file}: ${confWarning}`);
-
     const rawCategories: string[] = Array.isArray(data.categories)
       ? data.categories
       : [];
     for (const c of rawCategories) {
-      if (!isCanonicalCategory(c)) {
+      if (c !== labelForCategory(c)) {
         warnings.push(
           `${file}: non-canonical category "${c}" -> "${labelForCategory(c)}"`
         );
@@ -137,28 +120,18 @@ async function main(): Promise<void> {
       excerpt,
       categories,
       stage,
-      confidence,
       tended,
       relatedPosts,
       content,
     });
   }
 
-  const graph = buildGraph(
-    posts.map((p) => ({
-      slug: p.slug,
-      content: p.content,
-      relatedPosts: p.relatedPosts,
-    })),
-    { siteUrl: SITE.url }
-  );
+  const graph = buildGraph(posts, { siteUrl: SITE.url });
   for (const dead of graph.deadLinks) {
     warnings.push(`dead link: ${dead.from} -> /posts/${dead.to}`);
   }
 
   const meta = {
-    generatedAt: new Date().toISOString(),
-    gitHead: await gitHead(),
     posts: Object.fromEntries(
       posts.map((p) => [
         p.slug,
@@ -169,21 +142,11 @@ async function main(): Promise<void> {
         },
       ])
     ),
-    warnings,
   };
   await fs.mkdir(path.dirname(GENERATED), { recursive: true });
   await fs.writeFile(GENERATED, `${JSON.stringify(meta, null, 2)}\n`);
 
-  const feedPosts: FeedPost[] = posts.map((p) => ({
-    slug: p.slug,
-    title: p.title,
-    excerpt: p.excerpt,
-    date: p.date,
-    tended: p.tended,
-    categories: p.categories,
-    stage: p.stage,
-  }));
-  const { rss, atom } = buildFeeds(feedPosts, SITE);
+  const { rss, atom } = buildFeeds(posts, SITE);
   await fs.writeFile(path.join(PUBLIC, "rss.xml"), rss);
   await fs.writeFile(path.join(PUBLIC, "atom.xml"), atom);
 
@@ -215,8 +178,6 @@ async function main(): Promise<void> {
     posts[0]?.tended ?? today
   );
   const expeditionStatus = {
-    generatedAt: meta.generatedAt,
-    lastUpdated: lastUpdatedIso,
     lastUpdatedLabel: new Date(lastUpdatedIso).toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",

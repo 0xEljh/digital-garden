@@ -29,14 +29,14 @@ export interface SiteInfo {
 }
 
 /** Posts eligible for syndication: everything past the sighted state. */
-export function selectFeedPosts(posts: FeedPost[]): FeedPost[] {
+function selectFeedPosts(posts: FeedPost[]): FeedPost[] {
   return posts.filter((p) => p.stage !== "sighted");
 }
 
 export function buildFeeds(
   posts: FeedPost[],
   site: SiteInfo
-): { rss: string; atom: string; json: string } {
+): { rss: string; atom: string } {
   const feed = new Feed({
     title: site.title,
     description: site.description,
@@ -55,12 +55,12 @@ export function buildFeeds(
       id: url,
       link: url,
       description: post.excerpt,
-      date: new Date(post.tended || post.date),
+      date: new Date(post.tended),
       category: post.categories.map((name) => ({ name })),
     });
   }
 
-  return { rss: feed.rss2(), atom: feed.atom1(), json: feed.json1() };
+  return { rss: feed.rss2(), atom: feed.atom1() };
 }
 
 function escapeXml(s: string): string {

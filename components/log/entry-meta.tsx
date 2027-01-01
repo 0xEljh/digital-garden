@@ -1,5 +1,5 @@
 import { HStack, Text } from "@chakra-ui/react";
-import type { Stage, Confidence } from "@/lib/content/schema";
+import type { Stage } from "@/lib/content/schema";
 import { fmtDate } from "@/lib/content/format";
 import { StageBadge } from "./stage-badge";
 
@@ -8,7 +8,6 @@ interface EntryMetaProps {
   tended: string;
   readTime: number;
   stage: Stage;
-  confidence?: Confidence;
   /**
    * Compact (cards): state + updated + read time — recency is the relevant
    * signal in a list. Full (post page): logged + updated + read time.
@@ -21,7 +20,6 @@ export function EntryMeta({
   tended,
   readTime,
   stage,
-  confidence,
   compact = false,
 }: EntryMetaProps) {
   const updatedDiffers = fmtDate(date) !== fmtDate(tended);
@@ -31,7 +29,6 @@ export function EntryMeta({
         `logged ${fmtDate(date)}`,
         updatedDiffers ? `updated ${fmtDate(tended)}` : null,
         `${readTime} min read`,
-        confidence ? `confidence: ${confidence}` : null,
       ].filter(Boolean) as string[]);
 
   return (

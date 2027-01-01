@@ -1,11 +1,7 @@
 import { test, expect, describe } from "bun:test";
 import {
   coerceStage,
-  coerceConfidence,
   deriveExcerpt,
-  glyphForStage,
-  DEFAULT_STAGE,
-  STAGES,
 } from "./schema";
 
 describe("coerceStage", () => {
@@ -15,37 +11,11 @@ describe("coerceStage", () => {
   });
   test("defaults to sighted when absent (the low-friction default)", () => {
     expect(coerceStage(undefined)).toEqual({ stage: "sighted" });
-    expect(DEFAULT_STAGE).toBe("sighted");
   });
   test("warns and defaults on an unknown value", () => {
     const r = coerceStage("sprout");
     expect(r.stage).toBe("sighted");
     expect(r.warning).toMatch(/unknown stage/i);
-  });
-});
-
-describe("coerceConfidence", () => {
-  test("passes through a valid confidence", () => {
-    expect(coerceConfidence("likely")).toEqual({ confidence: "likely" });
-  });
-  test("empty object when absent (confidence is optional)", () => {
-    expect(coerceConfidence(undefined)).toEqual({});
-  });
-  test("warns and ignores an unknown value", () => {
-    const r = coerceConfidence("maybe");
-    expect(r.confidence).toBeUndefined();
-    expect(r.warning).toMatch(/unknown confidence/i);
-  });
-});
-
-describe("glyphForStage", () => {
-  test("maps each stage to its escalating sprite", () => {
-    expect(glyphForStage("sighted")).toBe("✦");
-    expect(glyphForStage("charted")).toBe("✳");
-    expect(glyphForStage("mapped")).toBe("❋");
-  });
-  test("every stage has a glyph (guards the shared map)", () => {
-    for (const s of STAGES) expect(glyphForStage(s).length).toBeGreaterThan(0);
   });
 });
 

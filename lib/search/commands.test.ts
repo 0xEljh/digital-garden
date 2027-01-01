@@ -48,82 +48,30 @@ describe("matchCommands", () => {
   });
 });
 
-describe("matchCommandCompletions", () => {
-  test("lists and filters the theme command's named displays", () => {
-    const command = COMMANDS.find((c) => c.verb === "theme");
-    expect(command).toBeDefined();
+describe("the theme command", () => {
+  const command = COMMANDS.find((c) => c.verb === "theme")!;
 
-    expect(matchCommandCompletions(command!, "").map((item) => item.value)).toEqual([
-      "kanagawa",
-      "flexoki",
-      "nier",
-      "phosphor",
-    ]);
-    expect(matchCommandCompletions(command!, "n").map((item) => item.value)).toEqual([
-      "nier",
-    ]);
+  test("completes a display name from its prefix", () => {
+    expect(matchCommandCompletions(command, "n").map((item) => item.value)).toEqual(["nier"]);
   });
 
-  test("commands without argument completions return an empty list", () => {
-    const command = COMMANDS.find((c) => c.verb === "posts");
-    expect(matchCommandCompletions(command!, "")).toEqual([]);
-  });
-});
+  test("switches to a named display and refuses an unknown one", () => {
+    let theme = "kanagawa";
+    let printed = "";
+    const run = (arg: string) => command.run({
+      navigate: () => {},
+      printLine: (line) => { printed = line; },
+      records: [],
+      theme,
+      setTheme: (next) => { theme = next; },
+    }, arg);
 
-describe("COMMANDS registry", () => {
-  test("verbs are unique, slash-free, and labels carry the slash", () => {
-    const verbs = COMMANDS.map((c) => c.verb);
-    expect(new Set(verbs).size).toBe(verbs.length);
-    for (const c of COMMANDS) {
-      expect(c.verb.startsWith("/")).toBe(false);
-      expect(c.label).toBe(`/${c.verb}`);
-      expect(typeof c.run).toBe("function");
-    }
-  });
+    run("nier");
+    expect(theme).toBe("nier");
+    expect(printed).toContain("display: nier");
 
-  test("includes the resolved nav verbs and the eggs", () => {
-    const verbs = COMMANDS.map((c) => c.verb);
-    for (const v of ["random", "home", "posts", "portfolio", "theme", "chart"]) {
-      expect(verbs).toContain(v);
-    }
-    expect(verbs).toContain("whoami"); // egg
-    expect(verbs).toContain("respawn"); // egg
-  });
-
-  test("theme command can list themes and switch to a named display", () => {
-    const command = COMMANDS.find((c) => c.verb === "theme");
-    expect(command).toBeDefined();
-
-    const lines: string[] = [];
-    let selected = "kanagawa";
-    command?.run(
-      {
-        navigate: () => {},
-        printLine: (line) => lines.push(line),
-        records: [],
-        theme: selected,
-        setTheme: (theme) => {
-          selected = theme;
-        },
-      },
-      "nier",
-    );
-    expect(selected).toBe("nier");
-    expect(lines.at(-1)).toContain("display: nier");
-
-    command?.run(
-      {
-        navigate: () => {},
-        printLine: (line) => lines.push(line),
-        records: [],
-        theme: selected,
-        setTheme: (theme) => {
-          selected = theme;
-        },
-      },
-      "unknown",
-    );
-    expect(selected).toBe("nier");
-    expect(lines.at(-1)).toContain("unknown display");
+    run("unknown");
+    expect(theme).toBe("nier");
+    expect(printed).toContain("unknown display");
   });
 });

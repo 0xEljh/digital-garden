@@ -2,11 +2,8 @@ import { test, expect, describe } from "bun:test";
 import { loadPostsMetadata, sortByTendedDesc } from "./posts";
 
 /**
- * Activity surfaces (home recent log, /posts list) order by `tended`, not
- * `date` — a living topic note appended to weekly must surface at the top
- * instead of sinking by its original logged date (docs/design/
- * paper-log-pipeline.md D7). Feeds/sitemap have their own date-ordered path
- * in scripts/generate-content-meta.ts and are unaffected.
+ * Home and the archive order by last update, so an old post that gains a new
+ * section returns to the top instead of sinking by its publication date.
  */
 const entry = (slug: string, date: string, tended: string) => ({
   slug,
@@ -30,17 +27,6 @@ describe("sortByTendedDesc (activity order)", () => {
     expect(sortByTendedDesc([a, b]).map((p) => p.slug)).toEqual([
       "logged-later",
       "logged-earlier",
-    ]);
-  });
-
-  test("never-committed drafts (tended falls back to date) interleave", () => {
-    const draft = entry("draft", "2026-07-03", "2026-07-03");
-    const tended = entry("tended-note", "2026-01-01", "2026-07-04");
-    const stale = entry("stale", "2026-06-01", "2026-06-01");
-    expect(sortByTendedDesc([stale, draft, tended]).map((p) => p.slug)).toEqual([
-      "tended-note",
-      "draft",
-      "stale",
     ]);
   });
 });
