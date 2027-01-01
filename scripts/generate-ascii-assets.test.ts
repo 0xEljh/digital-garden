@@ -101,13 +101,11 @@ describe("ASCII highlight generation", () => {
       rows,
       cells,
       config: {},
-      mode: "auto",
       iconName: "TooMuchIcon",
       warn: () => undefined,
     });
 
-    expect(result.highlight).toBeNull();
-    expect(result.skipped).toBe(true);
+    expect(result).toBeNull();
   });
 
   test("normalizes muddy mask colors into vivid bounded HSL", () => {
