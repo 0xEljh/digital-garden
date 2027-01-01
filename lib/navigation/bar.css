@@ -1,7 +1,7 @@
 .garden-nav {
   --nav-muted: var(--chakra-colors-fg-muted, #a1a1aa);
   --nav-bright: var(--chakra-colors-accent-emphasized, var(--bright));
-  --nav-edge: var(--chakra-colors-edge-muted, var(--edge));
+  --nav-panel: var(--chakra-colors-surface-panel, var(--panel));
   position: sticky;
   top: 0;
   z-index: var(--chakra-z-index-docked, 10);
@@ -11,13 +11,36 @@
   justify-content: flex-end;
   gap: .75rem;
   padding: .75rem 1rem;
-  background-image: radial-gradient(transparent 1px, var(--nav-edge) 1px);
-  background-size: 4px 4px;
-  backdrop-filter: blur(3px);
-  mask: linear-gradient(black calc(100% - 1.25rem), transparent);
-  border-radius: .375rem;
+  background: var(--nav-panel);
+  border: 1px solid var(--chakra-colors-edge-muted, var(--edge));
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), 0 6px 20px -6px rgb(0 0 0 / 50%);
   color: var(--nav-muted);
   font: 500 1rem/1.5 var(--chakra-fonts-heading, var(--heading));
+}
+@supports (background: color-mix(in srgb, black, transparent)) and
+          ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
+  .garden-nav {
+    background: color-mix(in srgb, var(--nav-panel) 66%, transparent);
+    -webkit-backdrop-filter: blur(10px) saturate(125%);
+    backdrop-filter: blur(10px) saturate(125%);
+  }
+}
+.garden-nav::before {
+  --tick: linear-gradient(var(--nav-bright) 0 0);
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    var(--tick) top left, var(--tick) top left,
+    var(--tick) top right, var(--tick) top right,
+    var(--tick) bottom left, var(--tick) bottom left,
+    var(--tick) bottom right, var(--tick) bottom right;
+  background-size: 7px 1px, 1px 7px;
+  background-repeat: no-repeat;
+  opacity: .9;
 }
 .garden-nav :where(button) {
   cursor: pointer;
@@ -42,16 +65,26 @@
   padding-block: .5rem .75rem;
 }
 #garden-links a { color: inherit; font: inherit; text-decoration: none; }
-#garden-links a:hover, .garden-nav button:hover { color: var(--nav-bright); }
+#garden-links a:is(:hover, [aria-current]), .garden-nav button:hover { color: var(--nav-bright); }
 @media (scripting: none) {
   .garden-nav button { display: none; }
   #garden-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; width: 100%; }
 }
 @media (min-width: 48rem) {
-  .garden-nav { top: 1rem; width: fit-content; margin-inline: auto; gap: 2rem; }
+  .garden-nav {
+    top: 1rem;
+    width: fit-content;
+    margin-inline: auto;
+    padding-block: .625rem;
+    gap: 1.25rem;
+    font-size: .875rem;
+    line-height: 1.3;
+  }
   .garden-menu { display: none; }
   .garden-search {
     order: 1;
+    padding: .3125rem .5625rem;
+    font-size: .6875rem;
     background: var(--chakra-colors-accent-surface, var(--nav-surface));
     border-color: var(--chakra-colors-accent-border, var(--nav-border));
     color: var(--nav-bright);
@@ -64,9 +97,6 @@
     align-items: center;
     width: auto;
     padding: 0;
-    gap: 1.25rem;
-  }
-  @media (min-width: 62rem) {
-    #garden-links, .garden-menu[aria-expanded="true"] + #garden-links { gap: 2rem; }
+    gap: .875rem;
   }
 }

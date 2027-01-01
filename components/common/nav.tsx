@@ -1,4 +1,5 @@
 import { HStack, Stack, Text, type StackProps } from "@chakra-ui/react";
+import { useRouter } from "next/router";
 import { Link } from "@/components/ui/link";
 import { useCommandPalette } from "@/components/common/command-palette";
 import { NavigationBar, NAV_ITEMS } from "@/lib/navigation/bar";
@@ -34,9 +35,16 @@ export const NavbarLinks = (props: StackProps) => {
 
 export function NavBar() {
   const palette = useCommandPalette();
+  const { pathname } = useRouter();
   return (
     <NavigationBar
-      link={({ href, label }) => <Link href={href}>{label}</Link>}
+      link={({ href, label }) => (
+        <Link href={href} aria-current={
+          pathname === href ? "page" : pathname.startsWith(`${href}/`) ? "location" : undefined
+        }>
+          {label}
+        </Link>
+      )}
       search={() => palette.open("nav")}
     />
   );
