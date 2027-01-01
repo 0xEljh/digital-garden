@@ -27,14 +27,11 @@ export const getStaticPaths: GetStaticPaths = async () => {
 };
 
 export const getStaticProps: GetStaticProps<ProjectPageProps> = async ({ params }) => {
-  const project = await loadPortfolioEntry(params?.project as string);
-  if (!project) return { notFound: true };
-
-  const { longDescription, ...entry } = project;
+  const { entry, content } = await loadPortfolioEntry(String(params?.project));
   return {
     props: {
       entry,
-      content: await serialize(longDescription ?? ""),
+      content: await serialize(content),
       readings: projectReadings[entry.slug] ?? null,
       headMeta: { title: entry.title, description: entry.shortDescription },
     },
@@ -47,16 +44,10 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 
 function ProjectLinks({ entry }: { entry: PortfolioEntry }) {
   const isSource = entry.link?.startsWith("https://github.com/");
-  const source = isSource ? entry.link : entry.github;
-  return (
-    <>
-      {entry.link && !isSource && (
-        <a href={entry.link} target="_blank" rel="noopener noreferrer">Visit Project ↗</a>
-      )}
-      {source && (
-        <a href={source} target="_blank" rel="noopener noreferrer">View Source ↗</a>
-      )}
-    </>
+  return entry.link && (
+    <a href={entry.link} target="_blank" rel="noopener noreferrer">
+      {isSource ? "View Source ↗" : "Visit Project ↗"}
+    </a>
   );
 }
 
@@ -70,7 +61,7 @@ export default function ProjectPage({ entry, content, readings }: ProjectPagePro
       <article key={entry.slug} className={`${styles.detail} ${paper ? styles.paper : styles.project}`}>
         <div className={styles.links}>
           <NextLink href="/portfolio">← Back to portfolio</NextLink>
-          {paper ? <PaperLinks abstract={entry.link} /> : <ProjectLinks entry={entry} />}
+          {paper ? <PaperLinks abstract={entry.link!} /> : <ProjectLinks entry={entry} />}
         </div>
         <header>
           <div className={styles.meta}>

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from 'next/router';
 import type { PortfolioEntry } from "@/types/portfolio";
-import { LuDownload } from "react-icons/lu";
 import { DynamicPrecomputedAsciiIcon } from "@/components/common/precomputed-ascii-icon";
 import { useAnalytics } from "@/components/common/analytics-provider";
 import { usePrefersReducedMotion } from "@/components/animations/use-prefers-reduced-motion";
@@ -245,28 +244,6 @@ export const PortfolioPreview = ({
         w="full"
         maxW={{ base: "full", md: `${containerWidth}px` }}
       >
-        {/* <Link href="/resume" */}
-        {/*   onClick={() => { */}
-        {/*     posthog?.capture('download_resume_click', { */}
-        {/*       location: router.asPath */}
-        {/*     }); */}
-        {/*   }} */}
-        {/* > */}
-        {/*   <Text */}
-        {/*     as="span" */}
-        {/*     display="inline-flex" */}
-        {/*     alignItems="center" */}
-        {/*     gap={1} */}
-        {/*     fontSize="xs" */}
-        {/*     fontFamily="mono" */}
-        {/*     color="accent.muted" */}
-        {/*     _hover={{ color: "accent" }} */}
-        {/*     transition="color 0.2s" */}
-        {/*   > */}
-        {/*     <LuDownload /> resume */}
-        {/*   </Text> */}
-        {/* </Link> */}
-
         <Link href="/portfolio"
           onClick={() => {
             posthog?.capture('full_portfolio_click', {

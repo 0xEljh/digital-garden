@@ -76,7 +76,6 @@ export const PortfolioCard = ({
           <Stack
             gap="3"
             alignSelf="start"
-            // w="md"
             paddingEnd="16"
             paddingTop="8"
             paddingBottom="4"
@@ -118,7 +117,6 @@ export const PortfolioCard = ({
           _groupHover={{ opacity: 1 }}
           _groupFocusWithin={{ opacity: 1 }}
           maxW="sm"
-          textWrap="break-word"
           fontFamily="mono"
         >
           {entry.shortDescription}
