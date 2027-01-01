@@ -5,8 +5,8 @@ pages at `https://0xeljh.com/learning`. Publishing does not rebuild Next.js.
 For ordinary edits, follow the [author instructions](../examples/learning/README.md).
 
 The log lives on the host's local disk. A disk failure can erase entries
-and the record of withdrawn addresses. Keep any Markdown you
-want to reuse. No staging host, tunnel, or backup destination is required.
+and the record of withdrawn addresses. Keep any source file
+you want to reuse. No staging host, tunnel, or backup destination is required.
 
 ## Install the renderer
 

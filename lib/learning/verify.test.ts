@@ -5,7 +5,7 @@ import { verify } from "./verify";
 
 const revision = crypto.randomUUID();
 const attrs = `data-slug="wheel" data-revision="${revision}"`;
-const article = `<article ${attrs}></article>`;
+const article = `<garden-entry ${attrs}></garden-entry>`;
 const link = `<a href="/learning/wheel" ${attrs}>Wheel</a>`;
 
 test("both views must serve HTML before their revision markers count", async () => {

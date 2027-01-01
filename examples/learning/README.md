@@ -14,8 +14,30 @@ Open the printed file URL. Reduce the sample rate to seven. The same dot
 appears in every frame. The preview needs no server and writes a new file.
 Choose a fresh filename for a second preview.
 
-## Write the manuscript
+## Publish an interactive HTML article
 
+Use HTML when the explanation has its own design or interactive figures.
+Copy [coin-flips.html](coin-flips.html), or add a `<title>` and three tags
+to the `<head>` of an existing page:
+
+```html
+<meta name="garden-slug" content="coin-flips">
+<meta name="garden-date" content="2026-03-17">
+<meta name="garden-topic" content="Probability">
+```
+
+The log serves the article as written, with its own styles and scripts.
+It adds one line above it: a link back to the log, the topic and the date.
+Start the file with `<!doctype html>` and include a `<body>` tag. Embed local
+images, styles, fonts and data. `garden-cat` names any `src`, `href` or `poster`
+that points to a local file. It does not check paths inside scripts or CSS.
+Keep the file within 4 MiB. Check the `--preview` at phone width.
+
+Scripts run on the site's own origin, so publish only HTML you trust.
+
+## Write a Markdown manuscript
+
+Use Markdown when a built-in figure covers the idea. The log supplies the design.
 Copy [aliasing.md](aliasing.md) and change its slug, topic and date.
 Use up to 80 lowercase letters and digits with single hyphens between words
 for the slug. Quote numeric slugs and labels in YAML. Write a plain `#` title,

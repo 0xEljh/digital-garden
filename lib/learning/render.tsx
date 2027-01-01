@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { DEFAULT_DISPLAY_THEME, DISPLAY_THEMES } from "../display-theme";
 import type { Entry } from "./compile";
+import type { HtmlEntry } from "./html";
 import { Reader, type Listing, type Page } from "./reader/page";
 
 const source = (path: string) => join(import.meta.dir, path);
@@ -43,6 +44,25 @@ const themeScript = `try {
   if (${JSON.stringify(DISPLAY_THEMES)}.includes(theme)) document.documentElement.dataset.theme = theme;
 } catch {}`;
 
+// The publisher and the client both read this element to confirm a revision.
+function marker(slug: string, revision: string, content = "") {
+  return `<garden-entry data-slug="${slug}" data-revision="${revision}">${content}</garden-entry>`;
+}
+
+// The shadow root keeps the article's styles off this link, and this link's
+// styles out of the article. !important on :host outranks the article's rules.
+function returnLink({ topic, date }: HtmlEntry, preview: boolean) {
+  return `<template shadowrootmode="open"><style>
+:host{all:initial!important;display:block!important;grid-column:1/-1!important;background:#1f1f28!important}
+div{display:flex;gap:1rem;padding:.25rem 1rem;color:#a6a69c;font:.8125rem/1.25rem ui-monospace,monospace;white-space:nowrap}
+a,span{padding-block:.625rem}a{color:#dcd7ba;text-decoration:none}a:hover{text-decoration:underline}
+span{overflow:hidden;text-overflow:ellipsis}
+@media print{:host{display:none!important}}
+</style>${renderToStaticMarkup(
+    <div>{!preview && <a href="/learning">← Learning log</a>}<span>{topic} · <time>{date}</time></span></div>,
+  )}</template>`;
+}
+
 export async function createRenderer() {
   const [script, styles, notices] = await Promise.all([
     clientScript(),
@@ -70,6 +90,7 @@ ${renderToStaticMarkup(<title>{`${title} · Elijah Ng`}</title>)}
 <style>${styles.join("\n")}</style>
 </head>
 <body>
+${"entry" in page ? marker(page.entry.slug, page.revision) : ""}
 <div id="learning">${renderToString(<Reader {...page} />)}</div>
 <script type="application/json" id="learning-data">${data}</script>
 <script>${script}</script>
@@ -79,7 +100,10 @@ ${renderToStaticMarkup(<title>{`${title} · Elijah Ng`}</title>)}
   }
 
   return {
-    detail: (entry: Entry, revision: string) => render({ entry, revision }),
+    detail(entry: Entry | HtmlEntry, revision: string) {
+      if (!("html" in entry)) return render({ entry, revision });
+      return entry.html.join(marker(entry.slug, revision, returnLink(entry, revision === "preview")));
+    },
     index: (entries: Listing[]) => render({ entries }),
   };
 }

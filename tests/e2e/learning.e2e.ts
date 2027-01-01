@@ -8,17 +8,19 @@ import { expect, test } from "@playwright/test";
 let root: string;
 const source = readFileSync("examples/learning/aliasing.md", "utf8") +
   "\nSee [the notes](https://example.org/notes).\n";
+const article = readFileSync("examples/learning/coin-flips.html", "utf8");
 
 test.beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "learning-reader-"));
   const env = { ...process.env, GARDEN_LEARNING_ROOT: root, GARDEN_LEARNING_TARGET: "staging" };
   execFileSync("bun", ["scripts/garden-publish.ts", "init"], { env, stdio: "pipe" });
-  for (const markdown of [source, readFileSync("examples/learning/temperature.md", "utf8")]) {
+  for (const input of [source, readFileSync("examples/learning/temperature.md", "utf8"), article]) {
     execFileSync("bun", ["scripts/garden-publish.ts"], {
-      env, stdio: "pipe", input: JSON.stringify({ format: 1, operation: "publish", target: "staging", markdown }),
+      env, stdio: "pipe", input: JSON.stringify({ format: 1, operation: "publish", target: "staging", source: input }),
     });
   }
   execFileSync("bun", ["scripts/garden-cat.ts", "-", "--preview", join(root, "preview.html")], { input: source });
+  execFileSync("bun", ["scripts/garden-cat.ts", "-", "--preview", join(root, "article.html")], { input: article });
 });
 
 test.afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -66,12 +68,33 @@ test("a filter survives both return links and browser Back, but not a fresh visi
   const fresh = await context.newPage();
   await fresh.goto("/learning/aliasing");
   await fresh.getByRole("link", { name: "All explanations" }).click();
-  await expect(fresh.getByRole("listitem")).toHaveCount(2);
+  await expect(fresh.getByRole("listitem")).toHaveCount(3);
   await fresh.close();
   await search.clear();
   await result.click();
   await page.getByRole("link", { name: "Learning log" }).click();
-  await expect(page.getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("listitem")).toHaveCount(3);
+});
+
+test("an HTML article keeps its own controls and styles and leads back to the log", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/learning");
+  await page.getByRole("searchbox").fill("coin");
+  await page.getByRole("link", { name: /coin/i }).click();
+  await expect(page).toHaveURL("/learning/coin-flips");
+  await page.getByRole("slider").fill("100");
+  await expect(page.getByRole("status")).toContainText("100 flips");
+  await page.getByRole("link", { name: "Try the extremes" }).click();
+  await expect(page).toHaveURL("/learning/coin-flips#extremes");
+  const back = page.getByRole("link", { name: "Learning log" });
+  const color = (link: typeof back) => link.evaluate(e => getComputedStyle(e).color);
+  expect(await color(back)).not.toBe(await color(page.getByRole("link", { name: "Try the extremes" })));
+  await back.click();
+  await expect(page.getByRole("listitem")).toHaveCount(3);
+  await page.goto(pathToFileURL(join(root, "article.html")).href);
+  await expect(page.getByRole("link")).toHaveText(["Try the extremes"]);
+  expect(errors).toEqual([]);
 });
 
 test.describe("without scripts", () => {
@@ -86,6 +109,6 @@ test.describe("without scripts", () => {
     await expect(page.getByRole("navigation").getByRole("link", { name: "learning" })).toHaveAttribute("href", "/learning");
     await expect(page.locator("figcaption")).toContainText("both 7 Hz and 3 Hz");
     await page.getByRole("link", { name: "All explanations" }).click();
-    await expect(page.getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByRole("listitem")).toHaveCount(3);
   });
 });

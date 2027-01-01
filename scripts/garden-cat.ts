@@ -4,27 +4,38 @@ import { createReadStream } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { compile } from "../lib/learning/compile";
+import { parseSource } from "../lib/learning/html";
 import {
-  FORMAT, MAX_MARKDOWN, publication, readLimited, Rejection, REVISION,
+  FORMAT, MAX_SOURCE, publication, readLimited, Rejection, REVISION,
   type Publication, type Receipt, type Target,
 } from "../lib/learning/protocol";
 import { registry } from "../lib/learning/registry";
 import { VerificationError, verify } from "../lib/learning/verify";
 
 const usage = `garden-cat --figures
-garden-cat FILE.md --dry-run
-garden-cat FILE.md --preview FILE.html
-garden-cat FILE.md --publish [--target staging|public] [--replace REVISION]
+garden-cat FILE --dry-run
+garden-cat FILE --preview FILE.html
+garden-cat FILE --publish [--target staging|public] [--replace REVISION]
 
 Use - for stdin. Add --json for machine-readable results.
 Only --publish contacts a host. The default target is public (https://0xeljh.com).
 Configure SSH aliases garden-learning and garden-learning-staging separately.
 Staging requires GARDEN_STAGING_ORIGIN=http://127.0.0.1:PORT.
 
-Start with slug, date (YYYY-MM-DD) and topic between --- lines.
-Write one # Title, a paragraph and at least one fenced garden figure.
-See examples/learning/ and --figures for copyable Markdown.`;
+FILE is a complete HTML article or a Markdown manuscript.
+
+HTML: publish any page as written, with its own styles, scripts and
+interactive figures. Start with <!doctype html>. Add a <title> and
+  <meta name="garden-slug" content="lowercase-words">
+  <meta name="garden-date" content="YYYY-MM-DD">
+  <meta name="garden-topic" content="Short label">
+to <head>. Embed local images, styles and data. The limit is 4 MiB.
+The log adds only a return link above the article.
+
+Markdown: start with slug, date and topic between --- lines. Write one
+# Title, a paragraph and at least one built-in figure from --figures.
+
+See examples/learning/ for one of each.`;
 
 function origin(target: Target) {
   if (target === "public") return "https://0xeljh.com";
@@ -41,7 +52,7 @@ function send(request: Publication, slug: string): Receipt {
     "-T", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes", "-oClearAllForwardings=yes",
     "-oConnectTimeout=10", alias,
   ], {
-    input: JSON.stringify(request), encoding: "utf8", timeout: 90_000, maxBuffer: 16_384,
+    input: JSON.stringify(request), encoding: "utf8", timeout: 120_000, maxBuffer: 16_384,
   });
   const unknown = new Rejection("unknown", "No valid receipt. Check SSH and retry the same request.");
   if (result.error || result.signal) throw unknown;
@@ -85,24 +96,27 @@ async function main() {
   const target = values.target ?? "public";
   if (target !== "public" && target !== "staging") throw new Rejection("usage", "Choose public or staging.");
   const file = positionals[0];
-  const markdown = await readLimited(file === "-" ? process.stdin : createReadStream(file), MAX_MARKDOWN);
-  const entry = compile(markdown);
+  const source = await readLimited(file === "-" ? process.stdin : createReadStream(file), MAX_SOURCE);
+  const entry = parseSource(source);
   const route = `/learning/${entry.slug}`;
-  const figures = entry.blocks.flatMap(b => typeof b !== "string" && "figure" in b ? [b.figure.kind] : []);
+  const contents = "html" in entry ? { type: "html" } : {
+    type: "markdown",
+    figures: entry.blocks.flatMap(b => typeof b !== "string" && "figure" in b ? [b.figure.kind] : []),
+  };
   if (values["dry-run"]) {
-    return print(`${route} · format ${FORMAT} · ${figures.join(", ")}`, { route, format: FORMAT, figures });
+    return print(`${route} · ${contents.type} · ${contents.figures?.join(", ") ?? entry.title}`, { route, format: FORMAT, ...contents });
   }
   if (values.preview !== undefined) {
     const { createRenderer } = await import("../lib/learning/render");
     const renderer = await createRenderer();
     await writeFile(values.preview, renderer.detail(entry, "preview"), { flag: "wx", mode: 0o600 });
     const url = pathToFileURL(values.preview).href;
-    return print(url, { url, route, figures });
+    return print(url, { url, route, ...contents });
   }
-  if (!values.publish) throw new Rejection("usage", "Use --publish to send a manuscript.");
+  if (!values.publish) throw new Rejection("usage", "Use --publish to send an explanation.");
   const base = origin(target);
   const receipt = send(publication({
-    format: FORMAT, operation: "publish", target, markdown, replace: values.replace,
+    format: FORMAT, operation: "publish", target, source, replace: values.replace,
   }, target), entry.slug);
   const url = `${base}${route}`;
   try {

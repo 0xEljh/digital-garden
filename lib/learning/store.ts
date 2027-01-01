@@ -3,14 +3,15 @@ import {
   readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { compile, type Entry } from "./compile";
+import type { Entry } from "./compile";
+import { parseSource, type HtmlEntry } from "./html";
 import {
-  decodeUtf8, FORMAT, MAX_MARKDOWN, MAX_PAGE, Rejection, REVISION, SLUG, type Publication, type Target,
+  decodeUtf8, FORMAT, MAX_SOURCE, MAX_PAGE, Rejection, REVISION, SLUG, type Publication, type Target,
 } from "./protocol";
 import { createRenderer } from "./render";
 import { addresses } from "./verify";
 
-type Stored = { slug: string; revision: string; markdown: string };
+type Stored = { slug: string; revision: string; source: string };
 type State = { format: number; target: Target; entries: Stored[]; reserved: string[] };
 export type Operation = Publication | { operation: "withdraw"; slug: string } |
   { operation: "init" } | { operation: "rebuild" };
@@ -48,9 +49,9 @@ function load(root: string, target: Target) {
   const seen = new Set(state.reserved);
   for (const entry of state.entries) {
     if (!validSlug(entry.slug) || seen.has(entry.slug) || typeof entry.revision !== "string" ||
-        !REVISION.test(entry.revision) || typeof entry.markdown !== "string" ||
-        !entry.markdown.isWellFormed() || Buffer.byteLength(entry.markdown) > MAX_MARKDOWN ||
-        compile(entry.markdown).slug !== entry.slug) {
+        !REVISION.test(entry.revision) || typeof entry.source !== "string" ||
+        !entry.source.isWellFormed() || Buffer.byteLength(entry.source) > MAX_SOURCE ||
+        parseSource(entry.source).slug !== entry.slug) {
       throw Error("Inconsistent manifest.");
     }
     seen.add(entry.slug);
@@ -73,16 +74,16 @@ function change(state: State, op: Operation) {
     return { result: "withdrawn", slug, revision: old.revision };
   }
 
-  let entry: Entry;
+  let entry: Entry | HtmlEntry;
   try {
-    entry = compile(op.markdown);
+    entry = parseSource(op.source);
   } catch (error) {
     throw new Rejection("invalid", error instanceof Error ? error.message : "Check the manuscript.");
   }
   const { slug } = entry;
   if (state.reserved.includes(slug)) throw new Rejection("reserved", "Choose a different slug.");
   const old = state.entries.find(item => item.slug === slug);
-  if (old?.markdown === op.markdown) return { result: "unchanged", slug, revision: old.revision };
+  if (old?.source === op.source) return { result: "unchanged", slug, revision: old.revision };
   if (old?.revision !== op.replace) {
     throw new Rejection("conflict", old
       ? "Inspect the current entry before using --replace."
@@ -90,7 +91,7 @@ function change(state: State, op: Operation) {
   }
   const revision = crypto.randomUUID();
   state.entries = state.entries.filter(item => item !== old);
-  state.entries.push({ slug, revision, markdown: op.markdown });
+  state.entries.push({ slug, revision, source: op.source });
   return { result: old ? "replaced" : "created", slug, revision };
 }
 
@@ -111,16 +112,17 @@ async function stage(dir: string, state: State) {
     chmodSync(path, 0o750);
   }
   write(join(dir, "state.json"), JSON.stringify(state));
-  const entries = state.entries.map(({ markdown, revision }) => {
-    const entry = compile(markdown);
+  const entries = state.entries.map(({ source, revision }) => {
+    const entry = parseSource(source);
     const { slug, title, topic, date } = entry;
     const html = renderer.detail(entry, revision);
-    const markers = addresses(html, "article");
+    const markers = addresses(html, "garden-entry");
     if (markers.size !== 1 || markers.get(slug) !== revision) throw Error("Invalid detail.");
     writePage(join(details, `${slug}.html`), html);
-    const block = entry.blocks.find(block => typeof block !== "string" && "figure" in block);
-    if (!block || typeof block === "string" || !("figure" in block)) throw Error("Missing figure.");
-    return { slug, revision, title, topic, date, sketch: block.figure };
+    const figure = "blocks" in entry
+      ? entry.blocks.flatMap(block => typeof block !== "string" && "figure" in block ? [block.figure] : [])[0]
+      : undefined;
+    return { slug, revision, title, topic, date, figure };
   });
   entries.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug, "en"));
   const html = renderer.index(entries);

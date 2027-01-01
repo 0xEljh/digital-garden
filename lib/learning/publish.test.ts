@@ -18,8 +18,8 @@ frequency: 7
 samples: 10
 \`\`\`
 `;
-const request = (markdown = manuscript, replace?: string) => ({
-  format: 1, operation: "publish", target: "staging", markdown, replace,
+const request = (source = manuscript, replace?: string) => ({
+  format: 1, operation: "publish", target: "staging", source, replace,
 });
 
 let root: string;
@@ -81,6 +81,25 @@ test("publish renders both views; withdrawal preserves other entries and reserve
   expect(await readFile(current("public/index.html"), "utf8")).not.toContain(first.revision);
   expect(await readFile(current("public/entry/another.html"), "utf8")).toContain(second.revision);
   expect(await host(request())).toMatchObject({ error: "reserved" });
+}, 20_000);
+
+test("an HTML article larger than a manuscript is served as written and listed beside Markdown", async () => {
+  await host(request());
+  const body = `<p>Observe the rim.</p><script>let gain = 0 < 1 && "${"é".repeat(100_000)}";</script></body></html>`;
+  const source = `<!doctype html><html><head><title>Graph or Bag?</title>
+<meta name="garden-slug" content="bag"><meta name="garden-date" content="2027-01-01">
+<meta name="garden-topic" content="Graphs"></head><body>${body}`;
+  const receipt = await host(request(source));
+  expect(receipt).toMatchObject({ result: "created", slug: "bag" });
+  expect(await host(request(source))).toEqual({ ...receipt, result: "unchanged" });
+  const detail = await readFile(current("public/entry/bag.html"), "utf8");
+  expect(detail).toEndWith(body);
+  expect(detail).toContain(`data-revision="${receipt.revision}"`);
+  const index = await readFile(current("public/index.html"), "utf8");
+  expect(index).toContain("Graph or Bag?");
+  expect(index).toContain("When does the wheel stand still?");
+  expect(await host(null, "rebuild")).toMatchObject({ result: "rebuilt" });
+  expect(await readFile(current("public/entry/bag.html"), "utf8")).toBe(detail);
 }, 20_000);
 
 test("numbered instructions can continue after a figure", async () => {

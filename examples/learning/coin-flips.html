@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How many coin flips before the average settles?</title>
+<meta name="garden-slug" content="coin-flips">
+<meta name="garden-date" content="2026-03-17">
+<meta name="garden-topic" content="Probability">
+<style>
+  body { margin: 0; background: #fbf9f5; color: #1c1917; font: 1.0625rem/1.65 Georgia, serif; }
+  main { max-width: 40rem; margin: auto; padding: 2rem 1rem; }
+  a { color: #a14420; }
+  svg, input { display: block; width: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <h1>How many coin flips before the average settles?</h1>
+  <p>A fair coin lands heads half the time. Add flips and watch the share of
+    heads wander, then settle. <a href="#extremes">Try the extremes</a>.</p>
+  <label>Flips <input id="flips" type="range" min="1" max="400" value="20"></label>
+  <svg viewBox="0 0 400 120" role="img" aria-label="Share of heads after each flip">
+    <path d="M0 60H400" stroke="#cdc3b3" stroke-dasharray="4 4"/>
+    <path id="trace" fill="none" stroke="#2f6c9e" stroke-width="2"/>
+  </svg>
+  <p role="status" id="result"></p>
+  <h2 id="extremes">At the extremes</h2>
+  <p>One flip is always 0% or 100% heads. By 400 flips the share rarely strays
+    more than five points from half.</p>
+</main>
+<script>
+  // A fixed sequence, so the prose and the picture always agree.
+  let seed = 7;
+  const flips = Array.from({ length: 400 }, () => (seed = seed * 48271 % 2147483647) % 1000 < 500);
+  const slider = document.getElementById("flips");
+  function draw() {
+    const count = Number(slider.value);
+    let heads = 0;
+    const points = flips.slice(0, count).map((head, i) => `${i},${120 - 120 * (heads += head) / (i + 1)}`);
+    document.getElementById("trace").setAttribute("d", `M${points.join("L")}`);
+    document.getElementById("result").textContent =
+      `${count} ${count === 1 ? "flip" : "flips"}: ${(100 * heads / count).toFixed(1)}% heads`;
+  }
+  slider.addEventListener("input", draw);
+  draw();
+</script>
+</body>
+</html>
