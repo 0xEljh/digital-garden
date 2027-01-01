@@ -85,11 +85,6 @@ function buildTiledMatmulFrames(
   return frames;
 }
 
-export function advanceFrameIndex(index: number, frameCount: number): number {
-  if (frameCount < 1) throw new Error("A walkthrough requires at least one frame");
-  return (index + 1) % frameCount;
-}
-
 export const CCE_TILED_MATMUL_FRAMES = buildTiledMatmulFrames(
   CCE_PARTIAL_LSE_VALUES,
 );

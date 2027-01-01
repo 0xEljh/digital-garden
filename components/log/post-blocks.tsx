@@ -11,4 +11,4 @@ export { VarTooltip } from "./var-tooltip";
 export { InlineLatex } from "./latex";
 export { MemoryComparison } from "./memory-comparison";
 export { BlockSparsityGrid } from "./block-sparsity-grid";
-export { KernelWalkthrough, TiledMatmul } from "./kernel-walkthrough";
+export { KernelWalkthrough } from "./kernel-walkthrough";

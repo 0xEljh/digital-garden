@@ -18,7 +18,6 @@ import {
   MemoryComparison,
   BlockSparsityGrid,
   KernelWalkthrough,
-  TiledMatmul,
 } from "@/components/log/post-blocks";
 
 interface StyledProseProps extends ContainerProps {
@@ -44,7 +43,6 @@ export const mdxComponents: MDXComponents = {
   MemoryComparison,
   BlockSparsityGrid,
   KernelWalkthrough,
-  TiledMatmul,
   EntryLink,
   a: (p: Record<string, unknown>) => <EntryLink {...p} />,
 };

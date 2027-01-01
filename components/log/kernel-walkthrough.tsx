@@ -3,7 +3,6 @@ import { Box, Button, Flex, Grid, HStack, Stack, Text } from "@chakra-ui/react";
 import { useAmbientMotion } from "@/components/animations/use-ambient-motion";
 import { CodeHighlightProvider } from "./code-highlight-context";
 import {
-  advanceFrameIndex,
   CCE_KERNEL_PHASES,
   CCE_TILED_MATMUL_FRAMES,
   type KernelPhase,
@@ -14,53 +13,31 @@ const cvar = (name: string) => `var(--chakra-colors-${name})`;
 const SVG_WIDTH = 720;
 const SVG_HEIGHT = 390;
 
-interface TiledMatmulProps {
-  rows: number;
-  columns: number;
-  frame: TiledMatmulFrame;
-}
+const frames = CCE_TILED_MATMUL_FRAMES;
 
-interface KernelWalkthroughProps {
-  rows?: number;
-  columns?: number;
-  frames?: readonly TiledMatmulFrame[];
-  autoplay?: boolean;
-  intervalMs?: number;
+export function KernelWalkthrough({ intervalMs, children }: {
+  intervalMs: number;
   children: React.ReactNode;
-}
-
-export function KernelWalkthrough({
-  rows = 3,
-  columns = 4,
-  frames = CCE_TILED_MATMUL_FRAMES,
-  autoplay = true,
-  intervalMs = 1500,
-  children,
-}: KernelWalkthroughProps) {
-  if (frames.length === 0) throw new Error("KernelWalkthrough requires at least one frame");
-  if (frames.length % CCE_KERNEL_PHASES.length !== 0) {
-    throw new Error("KernelWalkthrough frames must contain every phase for each tile");
-  }
-
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [manuallyPaused, setManuallyPaused] = useState(!autoplay);
+  const [manuallyPaused, setManuallyPaused] = useState(false);
   const { ref, active: ambientActive } = useAmbientMotion<HTMLDivElement>({
-    enabled: autoplay && !manuallyPaused,
+    enabled: !manuallyPaused,
     threshold: 0.1,
   });
   const titleId = useId();
   const captionId = useId();
-  const frame = frames[activeIndex] ?? frames[0];
+  const frame = frames[activeIndex];
 
   useEffect(() => {
-    if (!ambientActive || frames.length < 2) return;
+    if (!ambientActive) return;
 
     const timer = window.setInterval(() => {
-      setActiveIndex((index) => advanceFrameIndex(index, frames.length));
+      setActiveIndex((index) => (index + 1) % frames.length);
     }, intervalMs);
 
     return () => window.clearInterval(timer);
-  }, [ambientActive, frames.length, intervalMs]);
+  }, [ambientActive, intervalMs]);
 
   const selectFrame = (index: number) => {
     setManuallyPaused(true);
@@ -94,7 +71,7 @@ export function KernelWalkthrough({
               A logit tile lives only long enough to update the log-sum-exp
             </Text>
             <Text color="text.muted" fontSize="sm">
-              Tile {frame.tileIndex + 1} of {Math.ceil(frames.length / CCE_KERNEL_PHASES.length)}
+              Tile {frame.tileIndex + 1} of {frames.length / CCE_KERNEL_PHASES.length}
               {" / "}{phaseLabel(frame.phase)}
             </Text>
           </Box>
@@ -105,7 +82,7 @@ export function KernelWalkthrough({
 
         <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "minmax(0, 1.05fr) minmax(0, 0.95fr)" }} gap={5} alignItems="start">
           <Stack gap={3} minW={0}>
-            <TiledMatmul rows={rows} columns={columns} frame={frame} />
+            <TiledMatmul frame={frame} />
             <Text minH={{ md: "3rem" }} color="text.muted" fontSize="sm" lineHeight="1.6">
               {frame.caption}
             </Text>
@@ -179,7 +156,9 @@ export function KernelWalkthrough({
   );
 }
 
-export function TiledMatmul({ rows, columns, frame }: TiledMatmulProps) {
+function TiledMatmul({ frame }: { frame: TiledMatmulFrame }) {
+  const rows = 3;
+  const columns = 4;
   const tileWidth = 72;
   const tileHeight = 52;
   const gap = 8;
@@ -187,7 +166,6 @@ export function TiledMatmul({ rows, columns, frame }: TiledMatmulProps) {
   const originY = 88;
   const activeSlot = frame.tileIndex % (rows * columns);
   const lockHeld = frame.phase === "merge-lse" || frame.phase === "release-lock";
-  const merged = frame.phase === "merge-lse" || frame.phase === "release-lock";
 
   return (
     <svg
@@ -268,8 +246,8 @@ export function TiledMatmul({ rows, columns, frame }: TiledMatmulProps) {
         {frame.phase === "acquire-lock" ? "atomic_cas" : frame.phase === "release-lock" ? "atomic_xchg" : "one writer"}
       </text>
 
-      <path d="M 560 126 L 596 126" stroke={cvar(merged ? "accent-emphasized" : "edge-default")} strokeWidth="2" />
-      <rect x="596" y="70" width="94" height="112" rx="8" fill={cvar("surface-raised")} stroke={cvar(merged ? "accent-emphasized" : "edge-default")} strokeWidth="2" />
+      <path d="M 560 126 L 596 126" stroke={cvar(lockHeld ? "accent-emphasized" : "edge-default")} strokeWidth="2" />
+      <rect x="596" y="70" width="94" height="112" rx="8" fill={cvar("surface-raised")} stroke={cvar(lockHeld ? "accent-emphasized" : "edge-default")} strokeWidth="2" />
       <text x="643" y="101" textAnchor="middle" fill={cvar("text-meta")} style={{ fontFamily: "var(--chakra-fonts-mono)", fontSize: 10 }}>
         HBM
       </text>
