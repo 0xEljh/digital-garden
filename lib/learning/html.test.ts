@@ -29,6 +29,8 @@ test("an HTML article names the metadata or local file that would break once pub
     [page("").replace("2027-01-01", "2027-02-30"), /date/],
     [page("").replace("Graph or Bag?", " "), /title/],
     [page("").replace('<body class="x">', ""), /<body>/],
+    [page("", '<meta name="garden-theme" content="dark">'), /garden-theme/],
+    [page('<meta name="garden-theme" content="site">'), /garden-theme/],
     [page('\n<img src="figures/one.png">'), /line 8: .*figures\/one\.png/],
     [page("", '<link rel="stylesheet" href="/home/me/style.css">'), /style\.css/],
     [page('<a href="file:///home/me/notes.md">notes</a>'), /notes\.md/],

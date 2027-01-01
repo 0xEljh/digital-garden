@@ -32,6 +32,19 @@ interactive figures. Start with <!doctype html>. Add a <title> and
 to <head>. Embed local images, styles and data. The limit is 4 MiB.
 The log adds only a return link above the article.
 
+To use the site's theme, add this after <meta charset>, before your styles:
+  <meta name="garden-theme" content="site">
+It supplies colors, fonts, headings, links and code in the reader's theme.
+Your own rules override it. Lay out the page and style controls with
+  --page --panel --text --muted --edge --rule --accent --warm
+  --body --heading --mono (font-weight 36 is regular, 52 is strong)
+Use var(--accent) and var(--warm) for data: only that pair stays distinct in
+every theme. Separate further series by label, dash or shape, and name marks
+by label, not color. Write labels in --text or --muted. SVG fills and strokes
+take var() too, so figures follow the theme without a redraw.
+Check --preview; the source file alone has no theme. Try
+<html data-theme="flexoki">, "nier" and "phosphor" too, then remove it.
+
 Markdown: start with slug, date and topic between --- lines. Write one
 # Title, a paragraph and at least one built-in figure from --figures.
 

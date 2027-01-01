@@ -35,6 +35,20 @@ Keep the file within 4 MiB. Check the `--preview` at phone width.
 
 Scripts run on the site's own origin, so publish only HTML you trust.
 
+### Use the site's theme
+
+Add one more tag if the article doesn't need a look of its own:
+
+```html
+<meta name="garden-theme" content="site">
+```
+
+The log then supplies the site's colors, fonts, headings, links and code, and
+follows the theme the reader chose. Any rule you write overrides it. You still lay out
+the page and style its controls. `garden-cat --help` lists the variables to
+use. The theme is added by `--preview` and `--publish`, so the source file
+looks plain on its own.
+
 ## Write a Markdown manuscript
 
 Use Markdown when a built-in figure covers the idea. The log supplies the design.

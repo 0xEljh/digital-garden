@@ -9,6 +9,10 @@ let root: string;
 const source = readFileSync("examples/learning/aliasing.md", "utf8") +
   "\nSee [the notes](https://example.org/notes).\n";
 const article = readFileSync("examples/learning/coin-flips.html", "utf8");
+const themed = article
+  .replace("<style>", '<meta name="garden-theme" content="site">\n<style>')
+  .replace(/body \{.*\}/, "h2 { color: var(--warm); font-family: serif; }")
+  .replace("  a { color: #a14420; }\n", "");
 
 test.beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "learning-reader-"));
@@ -21,6 +25,7 @@ test.beforeAll(() => {
   }
   execFileSync("bun", ["scripts/garden-cat.ts", "-", "--preview", join(root, "preview.html")], { input: source });
   execFileSync("bun", ["scripts/garden-cat.ts", "-", "--preview", join(root, "article.html")], { input: article });
+  execFileSync("bun", ["scripts/garden-cat.ts", "-", "--preview", join(root, "themed.html")], { input: themed });
 });
 
 test.afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -108,6 +113,25 @@ test("an HTML article keeps its own controls and styles and leads back to the lo
   await page.goto(pathToFileURL(join(root, "article.html")).href);
   await expect(page.getByRole("link")).toHaveText(["Try the extremes"]);
   expect(errors).toEqual([]);
+});
+
+test("an HTML article can take the reader's theme for whatever it leaves unstyled", async ({ page }) => {
+  const style = (selector: string, property: string) => page.locator(selector).first()
+    .evaluate((e, name) => getComputedStyle(e).getPropertyValue(name), property);
+  await page.goto(pathToFileURL(join(root, "themed.html")).href);
+  expect(await style("body", "background-color")).toBe("rgb(31, 31, 40)");
+  expect(await style("h1", "font-family")).toContain("Tickerbit");
+  expect(await style("h2", "font-family")).toBe("serif");
+  await page.goto("/learning");
+  await page.evaluate(() => localStorage.setItem("theme", "flexoki"));
+  await page.goto("/learning/coin-flips");
+  expect(await style("body", "background-color")).toBe("rgb(251, 249, 245)");
+  await page.route("/learning/themed", route => route.fulfill({ path: join(root, "themed.html") }));
+  await page.goto("/learning/themed");
+  expect(await style("body", "background-color")).toBe("rgb(16, 15, 15)");
+  expect(await style("h2", "color")).toBe("rgb(218, 112, 44)");
+  await page.getByRole("slider").fill("100");
+  await expect(page.getByRole("status")).toContainText("100 flips");
 });
 
 test.describe("without scripts", () => {

@@ -51,11 +51,13 @@ function marker(slug: string, revision: string, content = "") {
 
 // The shadow root keeps the article's styles off this link, and this link's
 // styles out of the article. !important on :host outranks the article's rules.
-function returnLink({ topic, date }: HtmlEntry, preview: boolean) {
+function returnLink({ topic, date, theme }: HtmlEntry, preview: boolean) {
+  const [page, text, muted] = theme === undefined
+    ? ["#1f1f28", "#dcd7ba", "#a6a69c"] : ["var(--page)", "var(--text)", "var(--muted)"];
   return `<template shadowrootmode="open"><style>
-:host{all:initial!important;display:block!important;grid-column:1/-1!important;background:#1f1f28!important}
-div{display:flex;gap:1rem;padding:.25rem 1rem;color:#a6a69c;font:.8125rem/1.25rem ui-monospace,monospace;white-space:nowrap}
-a,span{padding-block:.625rem}a{color:#dcd7ba;text-decoration:none}a:hover{text-decoration:underline}
+:host{all:initial!important;display:block!important;grid-column:1/-1!important;background:${page}!important}
+div{display:flex;gap:1rem;padding:.25rem 1rem;color:${muted};font:.8125rem/1.25rem ui-monospace,monospace;white-space:nowrap}
+a,span{padding-block:.625rem}a{color:${text};text-decoration:none}a:hover{text-decoration:underline}
 span{overflow:hidden;text-overflow:ellipsis}
 @media print{:host{display:none!important}}
 </style>${renderToStaticMarkup(
@@ -64,16 +66,20 @@ span{overflow:hidden;text-overflow:ellipsis}
 }
 
 export async function createRenderer() {
-  const [script, styles, notices] = await Promise.all([
+  const [script, fonts, theme, styles, notices] = await Promise.all([
     clientScript(),
     Promise.all([
       serif("400"), serif("400", "italic"), serif("600"),
       font("Tickerbit", "400", source("../../public/fonts/Tickerbit-regular.woff2")),
       font("Aeion Mono", "1 100", source("../../public/fonts/AeionMono-VariableVF.woff2")),
+      license("@fontsource/ibm-plex-serif").then(text => `/* ${text} */`),
+    ]),
+    readFile(source("theme.css"), "utf8"),
+    Promise.all([
       readFile(source("reader/reader.css"), "utf8"),
       readFile(source("../navigation/bar.css"), "utf8"),
     ]),
-    Promise.all(["react", "react-dom", "scheduler", "@fontsource/ibm-plex-serif"].map(license)),
+    Promise.all(["react", "react-dom", "scheduler"].map(license)),
   ]);
 
   function render(page: Page) {
@@ -88,7 +94,7 @@ export async function createRenderer() {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${renderToStaticMarkup(<title>{`${title} · Elijah Ng`}</title>)}
 <script>${themeScript}</script>
-<style>${styles.join("\n")}</style>
+<style>${[...fonts, theme, ...styles].join("\n")}</style>
 </head>
 <body>
 ${"entry" in page ? marker(page.entry.slug, page.revision) : ""}
@@ -100,10 +106,17 @@ ${"entry" in page ? marker(page.entry.slug, page.revision) : ""}
 </html>`;
   }
 
+  // Rules outside a layer win, so these only reach what the article leaves unset.
+  const siteTheme = `<script>${themeScript}</script><style>${fonts.join("\n")}
+@layer garden{${theme}}</style>`;
+
   return {
     detail(entry: Entry | HtmlEntry, revision: string) {
       if (!("html" in entry)) return render({ entry, revision });
-      return entry.html.join(marker(entry.slug, revision, returnLink(entry, revision === "preview")));
+      const [before, after] = entry.html;
+      const at = entry.theme ?? 0;
+      return before.slice(0, at) + (at ? siteTheme : "") + before.slice(at) +
+        marker(entry.slug, revision, returnLink(entry, revision === "preview")) + after;
     },
     index: (entries: Listing[]) => render({ entries }),
   };
